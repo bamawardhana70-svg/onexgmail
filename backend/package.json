@@ -1,0 +1,12 @@
+{
+  "name": "onex-functions",
+  "private": true,
+  "description": "Backend otomatis ONEX: auto cek, auto kembali ke stok, auto ACC, peringkat mingguan. Jalan di server walau tidak ada yang membuka halaman.",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node test/run.js" },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.3.0"
+  }
+}

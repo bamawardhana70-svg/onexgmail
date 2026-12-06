@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ---------- fungsi bantu ---------- */
+    function signedIn() { return request.auth != null; }
+
+    // Satu-satunya owner. Harus sama dengan ownerEmail di js/firebase-config.js.
+    function isOwner() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'bamawardhana70@gmail.com';
+    }
+
+    function cfg() { return get(/databases/$(database)/documents/settings/main).data; }
+    function storeOpen() { return cfg().open == true; }
+    // Maintenance aktif atau akun diblokir => penyetor tidak bisa menulis apa pun.
+    function cfgOff() { return cfg().get('maintenance', false) != true; }
+    function notBanned() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) != true; }
+    // Nomor WhatsApp wajib diisi sebelum penyetor boleh stor, ambil Gmail, atau tarik saldo.
+    function hasWa() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('wa', '') != ''; }
+    function canAct() { return signedIn() && cfgOff() && notBanned() && hasWa(); }
+    function onlyKeys(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    /* ---------- pengaturan: dibaca semua yang login, diubah owner ---------- */
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    /* ---------- profil penyetor ---------- */
+    match /users/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      // Akun baru selalu mulai dengan saldo 0. Saldo hanya bisa diubah owner.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'photo', 'saldo', 'joinedAt', 'referredBy', 'ip'])
+        // Undang teman: pengundang harus akun lain yang benar-benar ada.
+        && (!('referredBy' in request.resource.data)
+            || (request.resource.data.referredBy is string
+                && request.resource.data.referredBy != request.auth.uid
+                && exists(/databases/$(database)/documents/users/$(request.resource.data.referredBy))))
+        && request.resource.data.saldo == 0
+        && (!('ip' in request.resource.data) || (request.resource.data.ip is string && request.resource.data.ip.matches('^[0-9a-f]{64}$')))
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && request.resource.data.email == request.auth.token.email.lower();
+      // Penyetor hanya boleh mengisi / mengubah nomor WhatsApp miliknya sendiri (format 628xxxxxxxxxx).
+      allow update: if isOwner()
+        || (signedIn() && request.auth.uid == uid
+            && cfgOff() && notBanned()
+            && (
+              (onlyKeys(['wa', 'waAt'])
+                && request.resource.data.wa is string
+                && request.resource.data.wa.matches('^628[0-9]{8,12}$')
+                && request.resource.data.waAt is string)
+              ||
+              // Sidik IP (hash) hanya boleh diisi sekali, tidak bisa diubah belakangan.
+              (onlyKeys(['ip'])
+                && resource.data.get('ip', '') == ''
+                && request.resource.data.ip is string
+                && request.resource.data.ip.matches('^[0-9a-f]{64}$'))
+            ));
+      allow delete: if isOwner();
+    }
+
+    /* ---------- stok Gmail (id dokumen = nama Gmail tanpa titik) ---------- */
+    match /pool/{key} {
+      // Penyetor hanya bisa melihat stok yang masih bebas atau yang dibagikan ke dirinya.
+      allow read: if isOwner()
+        || (signedIn() && (resource.data.assignedTo == null || resource.data.assignedTo == request.auth.uid));
+      allow create, delete: if isOwner();
+      // Penyetor hanya boleh mengklaim stok bebas untuk dirinya sendiri.
+      allow update: if isOwner()
+        || (canAct()
+            && resource.data.assignedTo == null
+            && request.resource.data.assignedTo == request.auth.uid
+            && onlyKeys(['assignedTo', 'assignedAt']))
+        // Penyetor boleh mengembalikan stok miliknya sendiri ke stok bebas (dipakai saat auto cek: akun belum didaftarkan).
+        || (canAct()
+            && resource.data.assignedTo == request.auth.uid
+            && request.resource.data.assignedTo == null
+            && onlyKeys(['assignedTo', 'assignedAt']));
+    }
+
+    /* ---------- setoran ---------- */
+    match /subs/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isOwner();
+      allow create: if isOwner()
+        || (canAct()
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.keys().hasOnly(['userId', 'gmail', 'key', 'status', 'auto', 'reason', 'createdAt', 'reviewedAt', 'released', 'check'])
+            && (!('check' in request.resource.data) || request.resource.data.check in ['live', 'verify', 'unregistered', 'unknown'])
+            && request.resource.data.gmail is string && request.resource.data.gmail.size() <= 60
+            && (
+              // Setoran sah: Gmail memang dibagikan ke akun ini.
+              // Hasil auto cek: Live -> 'review' (Ditinjau); Verify -> 'captcha'; tidak pasti -> 'pending' (dicek owner manual).
+              (request.resource.data.auto == false
+                && request.resource.data.status in ['pending', 'review', 'captcha']
+                && !('released' in request.resource.data)
+                && id == request.resource.data.key
+                && (request.resource.data.status != 'pending' || request.resource.data.reviewedAt == null)
+                && storeOpen()
+                && get(/databases/$(database)/documents/pool/$(request.resource.data.key)).data.assignedTo == request.auth.uid)
+              ||
+              // Auto cek: akun belum didaftarkan -> ditolak langsung, Gmail dikembalikan ke stok.
+              (request.resource.data.auto == false
+                && request.resource.data.status == 'rejected'
+                && request.resource.data.released == true
+                && request.resource.data.reason == 'Akun belum didaftarkan'
+                && storeOpen()
+                && get(/databases/$(database)/documents/pool/$(request.resource.data.key)).data.assignedTo == request.auth.uid)
+              ||
+              // Catatan penolakan otomatis untuk Gmail yang bukan miliknya.
+              (request.resource.data.auto == true
+                && request.resource.data.status == 'rejected'
+                && id.matches('a_' + request.auth.uid + '_.*'))
+            ));
+    }
+
+    /* ---------- mutasi saldo: hanya owner yang menulis ---------- */
+    match /tx/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow write: if isOwner();
+    }
+
+    /* ---------- penarikan ---------- */
+    match /wd/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isOwner();
+      allow create: if canAct()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'method', 'number', 'amount', 'fee', 'status', 'note', 'createdAt', 'resolvedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.note == ''
+        && request.resource.data.resolvedAt == null
+        && request.resource.data.method in ['dana', 'gopay', 'shopeepay', 'linkaja']
+        && cfg().methods[request.resource.data.method].enabled == true
+        && request.resource.data.amount is int
+        && request.resource.data.amount >= 2000
+        && request.resource.data.amount <= 10000000
+        && request.resource.data.amount >= cfg().methods[request.resource.data.method].min
+        && request.resource.data.amount <= cfg().methods[request.resource.data.method].max
+        && request.resource.data.fee == cfg().methods[request.resource.data.method].fee
+        && request.resource.data.number.matches('^[0-9]{8,16}$')
+        && request.resource.data.amount <= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.saldo;
+    }
+
+    /* ---------- pesan popup dari owner ---------- */
+    match /messages/{id} {
+      // Penyetor hanya membaca pesan untuk semua atau untuk dirinya.
+      allow read: if isOwner()
+        || (signedIn() && (resource.data.to == 'all' || resource.data.to == request.auth.uid));
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'to', 'createdAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 60
+        && request.resource.data.body is string && request.resource.data.body.size() >= 1 && request.resource.data.body.size() <= 500
+        && request.resource.data.to is string;
+      allow delete: if isOwner();
+    }
+
+    /* ---------- tanda pesan sudah dibaca (satu dokumen per pesan per penyetor) ---------- */
+    match /msgReads/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'messageId', 'readAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.messageId is string
+        && id == request.resource.data.messageId + '_' + request.auth.uid;
+      allow delete: if isOwner();
+    }
+
+    /* ---------- leaderboard mingguan: dihitung & ditulis owner, dibaca semua penyetor ---------- */
+    match /board/{id} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    /* ---------- selain itu: tolak ---------- */
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
