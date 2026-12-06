@@ -1,13 +1,13 @@
 # ONEX (Firebase)
 
-Situs statis (HTML/CSS/JS) dengan Firebase **Authentication (Google saja)** dan **Cloud Firestore**. Tanpa Firebase Storage.
+Situs statis (HTML/CSS/JS) dengan Firebase **Authentication (Google + username/password)** dan **Cloud Firestore**. Tanpa Firebase Storage.
 
 - Penyetor (client): **satu halaman** `index.html` — login Google, lalu semua menu (Beranda, Stor, Gmail, Tarik, Riwayat, Saldo, Profil) berpindah di halaman yang sama lewat hash (`#home`, `#setor`, `#gmail`, `#tarik`, `#riwayat`, `#saldo`, `#profil`) tanpa reload.
 - Owner: `owner.html` — login Google, hanya `bamawardhana70@gmail.com`. Akun lain ditolak dan langsung dikeluarkan.
 
 ## Setup (sekali saja)
 
-1. Firebase Console → buat project → **Build → Authentication → Sign-in method** → aktifkan **Google**.
+1. Firebase Console → buat project → **Build → Authentication → Sign-in method** → aktifkan **Google** dan **Email/Password** (Email/Password dipakai untuk login username; username dipetakan ke email internal `<username>@onex-user.app`, tidak ada email yang dikirim).
 2. **Authentication → Settings → Authorized domains** → tambahkan domain situsmu (mis. `onex.vercel.app`). `localhost` sudah ada.
 3. **Build → Firestore Database** → Create database (mode production).
 4. **Firestore → Rules** → tempel isi `firestore.rules` → **Publish**. Tanpa langkah ini data tidak aman/tidak bisa diakses.

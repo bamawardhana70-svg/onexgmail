@@ -236,7 +236,12 @@
     }
     if (code === 'unavailable') return 'Tidak bisa terhubung ke server. Periksa koneksi internet.';
     if (code === 'auth/unauthorized-domain') return 'Domain situs ini belum diizinkan. Tambahkan di Firebase Console → Authentication → Settings → Authorized domains.';
-    if (code === 'auth/operation-not-allowed') return 'Login Google belum diaktifkan di Firebase Console → Authentication → Sign-in method.';
+    if (code === 'auth/operation-not-allowed') return 'Metode login ini belum diaktifkan di Firebase Console → Authentication → Sign-in method (aktifkan Google dan Email/Password).';
+    if (code === 'auth/email-already-in-use') return 'Username sudah dipakai. Coba username lain.';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-login-credentials' || code === 'auth/invalid-email') return 'Username atau password salah.';
+    if (code === 'auth/weak-password') return 'Password terlalu lemah. Pakai minimal 8 karakter.';
+    if (code === 'auth/too-many-requests') return 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.';
+    if (code === 'auth/user-disabled') return 'Akun ini dinonaktifkan.';
     if (code === 'auth/network-request-failed') return 'Koneksi internet bermasalah.';
     if (code === 'auth/account-exists-with-different-credential') return 'Email ini sudah terhubung dengan metode login lain.';
     return (e && e.message) || 'Terjadi kesalahan.';
@@ -272,6 +277,47 @@
       if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
       throw new Error(friendly(e));
     }
+  }
+
+  /* ---------- login username + password ----------
+     Firebase Auth butuh email, jadi username dipetakan ke email internal <username>@onex-user.app.
+     Email ini tidak dipakai mengirim apa pun; keunikan username dijaga oleh Firebase (email-already-in-use). */
+  const USER_DOMAIN = 'onex-user.app';
+  const USERNAME_RE = /^[a-z0-9][a-z0-9_.]{2,19}$/;
+  const RESERVED_NAMES = ['admin', 'owner', 'onex', 'support', 'root', 'system', 'moderator', 'staff'];
+  const PASSWORD_MIN = 8;
+  const normUsername = (raw) => String(raw || '').trim().toLowerCase().replace(/^@/, '');
+  const usernameEmail = (u) => u + '@' + USER_DOMAIN;
+  /** Teks pengenal akun untuk tampilan: @username untuk akun username, email asli untuk akun Google. */
+  const idLabel = (u) => {
+    const e = String((u && u.email) || '');
+    return e.toLowerCase().endsWith('@' + USER_DOMAIN) ? '@' + e.slice(0, -(USER_DOMAIN.length + 1)) : e;
+  };
+  function checkUsername(u) {
+    if (!USERNAME_RE.test(u)) throw own('Username 3–20 karakter, hanya huruf kecil, angka, titik, atau garis bawah, dan diawali huruf/angka.');
+    if (/[._]{2}/.test(u) || /[._]$/.test(u)) throw own('Username tidak boleh berakhir dengan titik/garis bawah atau memuat dua simbol berurutan.');
+    if (RESERVED_NAMES.includes(u)) throw own('Username ini dicadangkan. Pilih yang lain.');
+  }
+  function checkPassword(pw) {
+    if (String(pw).length < PASSWORD_MIN) throw own('Password minimal ' + PASSWORD_MIN + ' karakter.');
+    if (String(pw).length > 128) throw own('Password terlalu panjang (maksimal 128 karakter).');
+    if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) throw own('Password harus memuat huruf dan angka.');
+  }
+  async function signUpUsername(rawUser, pw, pw2) {
+    if (!auth) throw new Error('Firebase belum dikonfigurasi. Isi js/firebase-config.js.');
+    const u = normUsername(rawUser);
+    checkUsername(u);
+    checkPassword(pw);
+    if (pw !== pw2) throw own('Ulangi password tidak sama dengan password.');
+    try { await auth.createUserWithEmailAndPassword(usernameEmail(u), pw); } catch (e) { throw new Error(friendly(e)); }
+  }
+  async function signInUsername(rawUser, pw) {
+    if (!auth) throw new Error('Firebase belum dikonfigurasi. Isi js/firebase-config.js.');
+    const u = normUsername(rawUser);
+    if (!u) throw own('Isi username.');
+    if (!pw) throw own('Isi password.');
+    if (!USERNAME_RE.test(u)) throw own('Username atau password salah.');
+    try { await auth.signInWithEmailAndPassword(usernameEmail(u), pw); } catch (e) { throw new Error(friendly(e)); }
   }
 
   async function signOut() {
@@ -1370,7 +1416,7 @@
   const Z = (window.ONEX = window.ONEX || {});
   Z.store = {
     METHODS, methodName, MIN_WITHDRAW, MAX_WITHDRAW, OWNER_EMAIL, configured,
-    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signOut, ensureUser, ensureRefCode, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
+    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signUpUsername, signInUsername, idLabel, normUsername, PASSWORD_MIN, signOut, ensureUser, ensureRefCode, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
     listenUser, listenOwner, stopListening, refreshNow, edgeStatus, onChanges, isLoaded, load: () => D,
     parseGmails, submitGmails, checkGmails, addToPool, generatePool, removeFromPool, removeAssigned, restoreAssigned, checkAssigned, expireAssigned, claimDeadline, isCounting, CLAIM_TTL_MS, lockedAssigned, claimGmails, pendingAssigned,
     setSubStatus, autoAcceptDue, payInviteBonuses, ipFingerprint, pendingRef, autoAccAt, autoAccOn, AUTO_ACC_MIN_H, AUTO_ACC_MAX_H, hideSubs, sendMessage, deleteMessage, markMessageRead, MSG_TITLE_MAX, MSG_BODY_MAX, adjustSaldo, setBan, requestWithdraw, requestWithdrawMany, planFullWithdraw, resolveWithdraw, updateSettings, available,

@@ -371,7 +371,7 @@
       [['all', 'Semua status'], ['pending', 'Menunggu'], ['review', 'Ditinjau'], ['captcha', 'Captcha'], ['accepted', 'Diterima'], ['rejected', 'Ditolak']].map(([v, l]) => h('option', { value: v, selected: ui.status === v }, l)));
     const userSel = h('select', { 'aria-label': 'Penyetor', onchange: (e) => { ui.userId = e.target.value; ui.limit = PAGE; render(); } },
       h('option', { value: 'all' }, 'Semua penyetor'),
-      d.users.map((u) => h('option', { value: u.id, selected: ui.userId === u.id }, u.name + ' (' + u.email + ')')));
+      d.users.map((u) => h('option', { value: u.id, selected: ui.userId === u.id }, u.name + ' (' + S.idLabel(u) + ')')));
 
     const checkAll = h('input', { type: 'checkbox', 'aria-label': 'Pilih semua yang tampil', checked: shown.length > 0 && shown.every((r) => ui.sel.has(r.id)),
       onchange: (e) => { shown.forEach((r) => (e.target.checked ? ui.sel.add(r.id) : ui.sel.delete(r.id))); render(); } });
@@ -393,7 +393,7 @@
                   onchange: (e) => { e.target.checked ? ui.sel.add(s.id) : ui.sel.delete(s.id); refreshBulk(); checkAll.checked = shown.every((r) => ui.sel.has(r.id)); } })),
                 h('td', { class: 'mono', dataset: { label: 'Gmail' } }, h('span', { class: 'mailcell' }, s.gmail,
                   h('button', { class: 'cp', type: 'button', title: 'Salin', 'aria-label': 'Salin ' + s.gmail, onclick: () => copy(s.gmail, 'Gmail tersalin.') }, ONEX.ui.icon('copy', 16)))),
-                h('td', { dataset: { label: 'Penyetor' } }, owner ? owner.name : 'Akun dihapus', owner ? h('span', { class: 'sub' }, owner.email) : null),
+                h('td', { dataset: { label: 'Penyetor' } }, owner ? owner.name : 'Akun dihapus', owner ? h('span', { class: 'sub' }, S.idLabel(owner)) : null),
                 h('td', { dataset: { label: 'Tanggal' } }, fmtDate(s.createdAt)),
                 h('td', { dataset: { label: 'Status' } }, badge(s.status), (s.check || s.auto) ? h('span', { class: 'badge badge-info', style: 'margin-left:6px', title: s.check ? 'Diverifikasi otomatis lewat auto cek' : 'Ditolak otomatis: bukan Gmail stok akun ini' }, 'Auto') : null, s.check ? h('span', { class: 'sub' }, 'Auto cek: ' + checkLabel(s)) : null, s.reason ? h('span', { class: 'sub' }, s.reason) : null),
                 h('td', { class: 'actions', dataset: { label: '' } },
@@ -452,7 +452,7 @@
               return h('tr', {},
                 h('td', { class: 'mono', dataset: { label: 'Gmail' } }, h('span', { class: 'mailcell' }, s.gmail,
                   h('button', { class: 'cp', type: 'button', title: 'Salin', 'aria-label': 'Salin ' + s.gmail, onclick: () => copy(s.gmail, 'Gmail tersalin.') }, ONEX.ui.icon('copy', 16)))),
-                h('td', { dataset: { label: 'Penyetor' } }, owner ? owner.name : 'Akun dihapus', owner ? h('span', { class: 'sub' }, owner.email) : null),
+                h('td', { dataset: { label: 'Penyetor' } }, owner ? owner.name : 'Akun dihapus', owner ? h('span', { class: 'sub' }, S.idLabel(owner)) : null),
                 h('td', { dataset: { label: 'Tanggal' } }, fmtDate(s.createdAt)),
                 h('td', { dataset: { label: 'Hasil cek' } }, checkBadge(s)),
                 h('td', { dataset: { label: 'Status' } }, badge(s.status), s.reason ? h('span', { class: 'sub' }, s.reason) : null));
@@ -558,7 +558,7 @@
           return h('tr', {},
             h('td', { class: 'mono', dataset: { label: 'Gmail' } }, p.gmail),
             h('td', { dataset: { label: 'Status' } }, h('span', { class: 'badge badge-' + (st === 'tersedia' ? 'ok' : st === 'dibagikan' ? 'warn' : 'ok') }, st), st === 'dibagikan' && p.created ? h('span', { class: 'sub' }, 'sudah dibuat · dikunci') : null),
-            h('td', { dataset: { label: 'Dibagikan ke' } }, u ? u.name : p.assignedTo ? 'Akun dihapus' : '-', u ? h('span', { class: 'sub' }, u.email) : null),
+            h('td', { dataset: { label: 'Dibagikan ke' } }, u ? u.name : p.assignedTo ? 'Akun dihapus' : '-', u ? h('span', { class: 'sub' }, S.idLabel(u)) : null),
             h('td', { dataset: { label: 'Tanggal' } }, fmtDate(p.assignedAt || p.createdAt)));
         })),
         ), rows.length > shown.length ? h('div', { class: 'pager' }, h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { ui.limit += PAGE; render(); } }, 'Muat lebih banyak (' + (rows.length - shown.length) + ')')) : null)
@@ -621,7 +621,7 @@
             h('thead', {}, h('tr', {}, h('th', { style: 'width:52px' }, '#'), h('th', {}, 'Penyetor'), h('th', { class: 'num' }, 'Disetor'), h('th', { class: 'num' }, 'Diterima'), h('th', { class: 'num' }, 'Saldo masuk'))),
             h('tbody', {}, shown.map((r, i) => h('tr', {},
               h('td', { dataset: { label: 'Peringkat' } }, h('span', { class: 'rank' + (i < 3 ? ' rank-' + (i + 1) : '') }, i + 1)),
-              h('td', { dataset: { label: 'Penyetor' } }, r.u.name, h('span', { class: 'sub' }, r.u.email)),
+              h('td', { dataset: { label: 'Penyetor' } }, r.u.name, h('span', { class: 'sub' }, S.idLabel(r.u))),
               h('td', { class: 'num', dataset: { label: 'Disetor' } }, h('strong', {}, r.stor)),
               h('td', { class: 'num', dataset: { label: 'Diterima' } }, r.acc),
               h('td', { class: 'num', dataset: { label: 'Saldo masuk' } }, rupiah(r.credit)))))),
@@ -676,7 +676,7 @@
         h('tbody', {}, users.map((u) => {
           const c = S.countsFor(d.subs.filter((s) => s.userId === u.id));
           return h('tr', {},
-            h('td', { dataset: { label: 'Akun' } }, u.name, u.banned ? h('span', { class: 'badge badge-bad', style: 'margin-left:6px' }, 'Diblokir') : null, h('span', { class: 'sub' }, u.email), waCell(u)),
+            h('td', { dataset: { label: 'Akun' } }, u.name, u.banned ? h('span', { class: 'badge badge-bad', style: 'margin-left:6px' }, 'Diblokir') : null, h('span', { class: 'sub' }, S.idLabel(u)), waCell(u)),
             h('td', { class: 'num', dataset: { label: 'Gmail' } }, c.total),
             h('td', { class: 'num', dataset: { label: 'Diterima' } }, c.accepted),
             h('td', { class: 'num', dataset: { label: 'Menunggu' } }, c.pending),
@@ -759,7 +759,7 @@
     modal('Akun penyetor', () => h('div', {},
       h('dl', { class: 'kv' },
         h('dt', {}, 'Nama'), h('dd', {}, user.name),
-        h('dt', {}, 'Email'), h('dd', {}, user.email),
+        h('dt', {}, 'Akun'), h('dd', {}, S.idLabel(user)),
         h('dt', {}, 'WhatsApp'), h('dd', {}, user.wa ? h('a', { href: 'https://wa.me/' + user.wa, target: '_blank', rel: 'noopener' }, '+' + user.wa) : 'Belum diisi'),
         h('dt', {}, 'Bergabung'), h('dd', {}, fmtDate(user.joinedAt)),
         h('dt', {}, 'Saldo'), h('dd', {}, h('strong', {}, rupiah(user.saldo))),
@@ -828,7 +828,7 @@
     const names = new Map(d.users.map((u) => [u.id, u]));
     const to = h('select', { name: 'to', 'aria-label': 'Penerima' },
       h('option', { value: 'all' }, 'Semua penyetor (' + d.users.length + ')'),
-      d.users.slice().sort((a, b) => a.name.localeCompare(b.name)).map((u) => h('option', { value: u.id }, u.name + ' (' + u.email + ')')));
+      d.users.slice().sort((a, b) => a.name.localeCompare(b.name)).map((u) => h('option', { value: u.id }, u.name + ' (' + S.idLabel(u) + ')')));
     const title = h('input', { type: 'text', name: 'title', maxLength: S.MSG_TITLE_MAX, placeholder: 'Pesan dari owner', autocomplete: 'off' });
     const body = h('textarea', { name: 'body', maxLength: S.MSG_BODY_MAX, required: true, style: 'min-height:110px', placeholder: 'Tulis pesan singkat untuk penyetor' });
     const count = h('span', { class: 'hint-count' }, '0/' + S.MSG_BODY_MAX);

@@ -505,7 +505,7 @@
     const mine = realSubs().filter((s) => s.userId === u.id);
     const c = countBy(mine);
     const wdp = D().wd.filter((w) => w.userId === u.id && w.status === 'pending');
-    const text = ['○ <b>' + esc(u.name) + '</b>' + (u.banned ? ' (diblokir)' : ''), '<code>' + esc(u.email) + '</code>',
+    const text = ['○ <b>' + esc(u.name) + '</b>' + (u.banned ? ' (diblokir)' : ''), '<code>' + esc(S.idLabel(u)) + '</code>',
       u.wa ? 'WhatsApp: <code>' + esc(u.wa) + '</code>' : 'WhatsApp: belum diisi', '',
       '◆ Saldo: <b>' + rp(u.saldo) + '</b>',
       'Storan: ' + mine.length + ' | Ditinjau ' + c.review + ' | Menunggu ' + c.pending + ' | Captcha ' + c.captcha,
@@ -880,7 +880,7 @@
     return Number.isFinite(n) && n > 0 ? { n, note: m[2].trim().slice(0, 100) } : null;
   };
 
-  function pickUsersKb(list, mode) { return list.map((u) => [cb(String(u.name || 'Penyetor').slice(0, 20) + ' | ' + String(u.email || '').slice(0, 24), 'a:pick:' + mode + ':' + u.id)]); }
+  function pickUsersKb(list, mode) { return list.map((u) => [cb(String(u.name || 'Penyetor').slice(0, 20) + ' | ' + String(S.idLabel(u) || '').slice(0, 24), 'a:pick:' + mode + ':' + u.id)]); }
 
   async function afterPick(chat, mode, uid, msgId) {
     const u = userById(uid);
@@ -1302,7 +1302,7 @@
       enqueue('penarikan baru (' + wdList.length + ')', text, wdList.slice(0, 4).map((w) => [cb('▲ Proses ' + uname(map, w.userId).slice(0, 16) + ' ' + n0(w.amount), 'v:wd:' + w.id)]).concat([[cb('▲ Semua penarikan', 'v:penarikan'), cb('⌂ Menu', 'v:menu')]]));
     }
     if (userList.length) {
-      const text = userList.slice(0, 10).map((u) => '○ <b>Penyetor baru</b> — ' + esc(u.name) + '\n<code>' + esc(u.email) + '</code>').join('\n\n')
+      const text = userList.slice(0, 10).map((u) => '○ <b>Penyetor baru</b> — ' + esc(u.name) + '\n<code>' + esc(S.idLabel(u)) + '</code>').join('\n\n')
         + (userList.length > 10 ? '\n\n... +' + (userList.length - 10) + ' lagi' : '');
       enqueue('penyetor baru (' + userList.length + ')', text, [[cb('● Penyetor', 'v:penyetor'), cb('⌂ Menu', 'v:menu')]]);
     }

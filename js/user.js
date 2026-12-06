@@ -149,22 +149,110 @@
         h('p', { class: 'lead', style: 'margin-top:8px' }, 'Buka js/firebase-config.js lalu isi firebaseConfig dari Firebase Console (Project settings → Your apps → Web app). Langkah lengkap ada di README.md.')));
   }
 
-  /* ---------- masuk (Google saja) ---------- */
-  function auth() {
-    const login = googleButton('Masuk dengan Google', () => attempt(async () => {
-      login.disabled = true;
-      try { await S.signInGoogle(); } finally { login.disabled = false; }
+  /* ---------- masuk & daftar: username + password, atau Google ---------- */
+  /* Form disimpan sekali (authEl) supaya isian tidak hilang saat halaman digambar ulang (mis. kembali dari aplikasi lain). */
+  let authEl = null;
+  function auth() { return authEl || (authEl = buildAuth()); }
+
+  const EYE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="eye-on" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle class="eye-on" cx="12" cy="12" r="3"/><path class="eye-off" d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68"/><path class="eye-off" d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path class="eye-off" d="m2 2 20 20"/></svg>';
+
+  function passwordInput(attrs) {
+    const input = h('input', { type: 'password', maxLength: 128, required: true, autocapitalize: 'none', spellcheck: false, ...attrs });
+    const btn = h('button', { type: 'button', class: 'pw-toggle', 'aria-label': 'Tampilkan password', tabIndex: -1 });
+    btn.innerHTML = EYE_SVG;
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.classList.toggle('on', show);
+      btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+    });
+    return { input, wrap: h('span', { class: 'pw-wrap' }, input, btn) };
+  }
+
+  /** 0–4: panjang, huruf besar+kecil, angka, simbol/panjang. Hanya petunjuk visual; aturan wajib ada di store. */
+  function pwScore(p) {
+    if (!p) return 0;
+    let n = 0;
+    if (p.length >= S.PASSWORD_MIN) n++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) n++;
+    if (/[0-9]/.test(p) && /[A-Za-z]/.test(p)) n++;
+    if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) n++;
+    return p.length < S.PASSWORD_MIN ? Math.min(n, 1) : n;
+  }
+  const PW_LABEL = ['', 'Lemah', 'Cukup', 'Bagus', 'Kuat'];
+
+  function buildAuth() {
+    const st = { mode: 'masuk', busy: false };
+    const box = h('div', { class: 'auth-box' });
+    const google = googleButton('Lanjutkan dengan Google', () => attempt(async () => {
+      google.disabled = true;
+      try { await S.signInGoogle(); } finally { google.disabled = false; }
     }));
+
+    function draw(focus) {
+      const reg = st.mode === 'daftar';
+      const uname = h('input', { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, maxLength: 21, required: true, placeholder: 'contoh: budi_01' });
+      const pw = passwordInput({ name: 'password', autocomplete: reg ? 'new-password' : 'current-password', placeholder: reg ? 'Minimal ' + S.PASSWORD_MIN + ' karakter, huruf + angka' : 'Password' });
+      const pw2 = reg ? passwordInput({ name: 'password2', autocomplete: 'new-password', placeholder: 'Ketik ulang password' }) : null;
+
+      const meter = reg ? h('span', { class: 'pw-meter', dataset: { level: '0' } }, h('i'), h('i'), h('i'), h('i')) : null;
+      const meterTxt = reg ? h('span', { class: 'pw-meter-txt' }, '') : null;
+      const matchTxt = reg ? h('span', { class: 'field-hint pw-match' }, '') : null;
+      const refresh = () => {
+        if (!reg) return;
+        const sc = pwScore(pw.input.value);
+        meter.dataset.level = String(sc);
+        meterTxt.textContent = pw.input.value ? 'Kekuatan: ' + (PW_LABEL[sc] || 'Lemah') : '';
+        if (!pw2.input.value) { matchTxt.textContent = ''; matchTxt.className = 'field-hint pw-match'; return; }
+        const same = pw2.input.value === pw.input.value;
+        matchTxt.textContent = same ? 'Password cocok.' : 'Belum sama dengan password di atas.';
+        matchTxt.className = 'field-hint pw-match ' + (same ? 'ok' : 'bad');
+      };
+      if (reg) { pw.input.addEventListener('input', refresh); pw2.input.addEventListener('input', refresh); }
+
+      const idle = reg ? 'Buat akun' : 'Masuk';
+      const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, idle);
+      const form = h('form', { class: 'auth-form', noValidate: true, autocomplete: 'on', onsubmit: async (e) => {
+        e.preventDefault();
+        if (st.busy) return;
+        st.busy = true; submit.disabled = true; submit.textContent = reg ? 'Membuat akun…' : 'Memeriksa…';
+        const ok = await attempt(async () => {
+          if (reg) await S.signUpUsername(uname.value, pw.input.value, pw2.input.value);
+          else await S.signInUsername(uname.value, pw.input.value);
+          return true;
+        });
+        st.busy = false; submit.disabled = false; submit.textContent = idle;
+        if (ok) { pw.input.value = ''; if (pw2) pw2.input.value = ''; return; }
+        if (!reg) { pw.input.value = ''; pw.input.focus(); }
+      } },
+        field('Username', uname, reg ? 'Huruf kecil, angka, titik, atau garis bawah (3–20 karakter).' : null),
+        field('Password', pw.wrap, null),
+        reg ? h('div', { class: 'pw-meter-row' }, meter, meterTxt) : null,
+        reg ? field('Ulangi password', pw2.wrap, null) : null,
+        matchTxt,
+        submit);
+
+      const switchTo = (mode) => { st.mode = mode; draw(true); };
+      box.replaceChildren(
+        h('h2', { style: 'margin-bottom:6px' }, reg ? 'Buat akun ONEX' : 'Masuk ke ONEX'),
+        h('p', { class: 'lead' }, reg ? 'Daftar dengan username dan password, atau lanjutkan dengan Google.' : 'Masuk dengan username dan password, atau pakai akun Google.'),
+        ONEX.ui.tabs([['masuk', 'Masuk'], ['daftar', 'Daftar']], st.mode, switchTo),
+        form,
+        h('div', { class: 'auth-or' }, h('span', {}, 'atau')),
+        google,
+        h('p', { class: 'auth-note' }, reg
+          ? 'Simpan passwordmu baik-baik: tidak ada pemulihan lewat email untuk akun username. Daftar lewat Google dibuat otomatis saat pertama kali masuk.'
+          : 'Belum punya akun? Pilih Daftar, atau langsung lanjutkan dengan Google. Akun Google baru dibuat otomatis.'));
+      if (focus) uname.focus();
+    }
+
+    draw(false);
     return h('main', { class: 'auth' },
       h('div', { class: 'auth-copy' },
         h('div', { class: 'brand brand-wordmark' }, ONEX.ui.logo('logo-lg')),
         h('h1', {}, 'Setor Gmail, pantau hasilnya.'),
         h('p', {}, 'Tempel daftar Gmail, lihat status verifikasi satu per satu, dan tarik saldo setelah disetujui.')),
-      h('div', { class: 'auth-box' },
-        h('h2', { style: 'margin-bottom:6px' }, 'Masuk ke ONEX'),
-        h('p', { class: 'lead' }, 'Login hanya lewat akun Google. Tidak perlu membuat kata sandi.'),
-        login,
-        h('p', { class: 'auth-note' }, 'Akun baru dibuat otomatis saat pertama kali masuk.')));
+      box);
   }
 
   /* ---------- dashboard ---------- */
@@ -181,6 +269,7 @@
   };
   const leave = async () => {
     await S.signOut();
+    authEl = null; // form masuk bersih setelah keluar
     history.replaceState(null, '', location.pathname);
     ui.tab = 'home'; ui.menu = false;
     render();
@@ -220,7 +309,7 @@
       h('aside', { class: 'drawer', 'aria-label': 'Menu' },
         h('div', { class: 'drawer-head' },
           user.photo ? h('img', { class: 'who-avatar', src: user.photo, alt: '', referrerPolicy: 'no-referrer' }) : null,
-          h('div', { class: 'drawer-who' }, h('strong', {}, user.name), h('span', {}, user.email || '')),
+          h('div', { class: 'drawer-who' }, h('strong', {}, user.name), h('span', {}, S.idLabel(user))),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup menu', onclick: () => setMenu(false) }, icon('close', 22))),
         link('home', 'home', 'Beranda'), link('setor', 'send', 'Stor'), link('checker', 'search', 'Checker Gmail'), link('peringkat', 'trophy', 'Peringkat Mingguan'),
         link('tarik', 'download', 'Tarik Saldo'), link('riwayat', 'history', 'Riwayat'),
@@ -618,7 +707,7 @@
           ? h('img', { class: 'profile-avatar', src: user.photo, alt: '', referrerPolicy: 'no-referrer' })
           : h('span', { class: 'profile-avatar profile-fallback' }, icon('user', 40)),
         h('h2', {}, user.name),
-        h('p', { class: 'lead' }, user.email || ''),
+        h('p', { class: 'lead' }, S.idLabel(user)),
         h('div', { class: 'wa-row' },
           ONEX.ui.whatsapp(40, true),
           h('div', { class: 'wa-row-text' }, h('span', {}, 'WhatsApp'), h('strong', {}, user.wa ? fmtWa(user.wa) : 'Belum diisi')),

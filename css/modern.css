@@ -325,3 +325,30 @@ tbody tr:hover { background: #f8fbff; }
 @media (min-width: 900px) { .ref-page { max-width: 640px; margin: 0 auto; } }
 [data-theme=dark] .ref-link { background: #f4f7ff; }
 [data-theme=dark] .ref-dot { background: var(--surface); }
+
+
+/* ---------- ONEX: login username + password ---------- */
+.auth-form { display: grid; gap: 14px; margin-top: 4px; }
+.auth-form .field { margin: 0; }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; padding-right: 50px; }
+.pw-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 50%; cursor: pointer; padding: 0; }
+.pw-toggle:hover { color: var(--text, inherit); background: rgba(120,130,160,.14); }
+.pw-toggle .eye-off { display: none; }
+.pw-toggle.on .eye-off { display: inline; }
+.pw-toggle.on .eye-on { display: none; }
+.pw-meter-row { display: flex; align-items: center; gap: 10px; margin-top: -6px; min-height: 16px; }
+.pw-meter { display: flex; gap: 4px; flex: 1; max-width: 160px; }
+.pw-meter i { flex: 1; height: 5px; border-radius: 99px; background: rgba(120,130,160,.25); transition: background .2s; }
+.pw-meter[data-level="1"] i:nth-child(-n+1) { background: #dc2626; }
+.pw-meter[data-level="2"] i:nth-child(-n+2) { background: #d97706; }
+.pw-meter[data-level="3"] i:nth-child(-n+3) { background: #2563eb; }
+.pw-meter[data-level="4"] i { background: #16a34a; }
+.pw-meter-txt { font-size: 12px; color: var(--muted); }
+.pw-match { margin-top: -6px; min-height: 0; }
+.pw-match:empty { display: none; }
+.pw-match.ok { color: #16a34a; }
+.pw-match.bad { color: #dc2626; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line, rgba(120,130,160,.3)); }
+.auth-box .tabs { margin-bottom: 16px; }
