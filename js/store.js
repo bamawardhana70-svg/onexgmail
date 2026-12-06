@@ -9,7 +9,8 @@
   (function captureRef() {
     try {
       const code = new URLSearchParams(location.search).get('ref');
-      if (code && /^[A-Za-z0-9_-]{6,128}$/.test(code)) localStorage.setItem(REF_KEY, code);
+      // Kode pendek 6 karakter disimpan huruf besar; tautan lama (UID panjang) tetap diterima apa adanya.
+      if (code && /^[A-Za-z0-9_-]{6,128}$/.test(code)) localStorage.setItem(REF_KEY, code.length === 6 ? code.toUpperCase() : code);
     } catch (e) { /* abaikan */ }
   })();
   const pendingRef = () => { try { return localStorage.getItem(REF_KEY) || ''; } catch (e) { return ''; } };
@@ -297,6 +298,32 @@
     return '';
   }
 
+  /* ---------- kode undangan pendek (6 karakter, tanpa I/O/0/1) ---------- */
+  const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 huruf/angka: 256 % 32 == 0, jadi acak tanpa bias
+  const REF_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+  function randomRefCode() {
+    const a = new Uint8Array(6);
+    crypto.getRandomValues(a);
+    return Array.from(a, (n) => REF_ALPHABET[n % 32]).join('');
+  }
+  /** Ambil kode undangan milik penyetor; bila belum ada, buat sekali (refcodes/{kode} -> uid, lalu users/{uid}.refCode). */
+  async function ensureRefCode(userId) {
+    return guard(async () => {
+      const uref = db.collection('users').doc(userId);
+      const snap = await uref.get();
+      const have = snap.exists ? String(snap.data().refCode || '') : '';
+      if (REF_CODE_RE.test(have)) return have;
+      for (let i = 0; i < 8; i++) {
+        const code = randomRefCode();
+        // Aturan: dokumen kode hanya boleh DIBUAT (bukan ditimpa), jadi kode yang sudah dipakai orang lain ditolak dan diulang.
+        try { await db.collection('refcodes').doc(code).set({ uid: userId }); } catch (e) { continue; }
+        await uref.update({ refCode: code });
+        return code;
+      }
+      throw new Error('Gagal membuat kode undangan. Coba lagi nanti.');
+    });
+  }
+
   /** Buat dokumen profil penyetor saat pertama kali masuk. */
   async function ensureUser(u) {
     return guard(async () => {
@@ -312,7 +339,11 @@
       const email = String(u.email || '').toLowerCase();
       const name = String(u.displayName || email.split('@')[0] || 'Pengguna').trim().slice(0, 30) || 'Pengguna';
       const base = { name, email, photo: u.photoURL || '', saldo: 0, joinedAt: now(), ...(ip ? { ip } : {}) };
-      const inviter = pendingRef();
+      let inviter = pendingRef();
+      // Kode 6 karakter -> UID pengundang lewat koleksi refcodes (tautan lama berisi UID langsung).
+      if (REF_CODE_RE.test(inviter)) {
+        try { const c = await db.collection('refcodes').doc(inviter).get(); inviter = c.exists ? String(c.data().uid || '') : ''; } catch (e) { inviter = ''; }
+      }
       if (inviter && inviter !== u.uid) {
         try { await ref.set({ ...base, referredBy: inviter }); clearRef(); return; } catch (e) { /* kode tidak valid: daftar tanpa pengundang */ }
       }
@@ -1339,7 +1370,7 @@
   const Z = (window.ONEX = window.ONEX || {});
   Z.store = {
     METHODS, methodName, MIN_WITHDRAW, MAX_WITHDRAW, OWNER_EMAIL, configured,
-    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signOut, ensureUser, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
+    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signOut, ensureUser, ensureRefCode, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
     listenUser, listenOwner, stopListening, refreshNow, edgeStatus, onChanges, isLoaded, load: () => D,
     parseGmails, submitGmails, checkGmails, addToPool, generatePool, removeFromPool, removeAssigned, restoreAssigned, checkAssigned, expireAssigned, claimDeadline, isCounting, CLAIM_TTL_MS, lockedAssigned, claimGmails, pendingAssigned,
     setSubStatus, autoAcceptDue, payInviteBonuses, ipFingerprint, pendingRef, autoAccAt, autoAccOn, AUTO_ACC_MIN_H, AUTO_ACC_MAX_H, hideSubs, sendMessage, deleteMessage, markMessageRead, MSG_TITLE_MAX, MSG_BODY_MAX, adjustSaldo, setBan, requestWithdraw, requestWithdrawMany, planFullWithdraw, resolveWithdraw, updateSettings, available,

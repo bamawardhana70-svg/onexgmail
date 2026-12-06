@@ -24,6 +24,17 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
+    /* ---------- kode undangan pendek (6 karakter -> UID pengundang) ----------
+       Hanya bisa dibaca satu-satu (get) oleh akun yang login, tanpa daftar. Dibuat sekali atas UID sendiri, tidak bisa ditimpa. */
+    match /refcodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isOwner();
+    }
+
     /* ---------- pengaturan: dibaca semua yang login, diubah owner ---------- */
     match /settings/{id} {
       allow read: if signedIn();
@@ -60,6 +71,13 @@ service cloud.firestore {
                 && resource.data.get('ip', '') == ''
                 && request.resource.data.ip is string
                 && request.resource.data.ip.matches('^[0-9a-f]{64}$'))
+              ||
+              // Kode undangan pendek: diisi sekali; kodenya harus sudah terdaftar atas UID sendiri di refcodes.
+              (onlyKeys(['refCode'])
+                && resource.data.get('refCode', '') == ''
+                && request.resource.data.refCode is string
+                && request.resource.data.refCode.matches('^[A-HJ-NP-Z2-9]{6}$')
+                && get(/databases/$(database)/documents/refcodes/$(request.resource.data.refCode)).data.uid == request.auth.uid)
             ));
       allow delete: if isOwner();
     }

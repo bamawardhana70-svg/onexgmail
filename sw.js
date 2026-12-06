@@ -1,7 +1,7 @@
 /* Service worker ONEX (hanya untuk index.html; owner.html tidak disentuh).
    NAIKKAN VERSION setiap kali deploy. Perubahan byte pada berkas ini yang membuat
    browser mengenali pembaruan; tanpa menaikkan VERSION, penyetor tetap memakai berkas lama. */
-const VERSION = '2026.12.06-10';
+const VERSION = '2026.12.06-11';
 const CACHE = 'onex-' + VERSION;
 
 const SHELL = [

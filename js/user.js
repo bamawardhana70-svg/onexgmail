@@ -450,16 +450,38 @@
     const { icon, whatsapp } = ONEX.ui;
     const st = data.settings;
     if (st.refEnabled === false) return h('section', { class: 'panel' }, h('h2', {}, 'Undang Teman'), empty('Program undang teman sedang ditutup.'));
-    const link = location.origin + location.pathname.replace(/[^/]*$/, '') + '?ref=' + encodeURIComponent(user.id);
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    const me = data.users.find((x) => x.id === user.id) || user;
+    /* Kode undangan 6 karakter (dibuat sekali). Bila gagal dibuat (mis. aturan baru belum dipublikasikan), pakai tautan lama berisi UID. */
+    let code = me.refCode || '';
+    let link = code ? base + '?ref=' + encodeURIComponent(code) : '';
     const mine = data.tx.filter((t) => t.userId === user.id && t.ref);
     const invites = mine.filter((t) => t.ref === 'invite');
     const gmails = mine.filter((t) => t.ref === 'gmail');
     const total = mine.reduce((n, t) => n + (t.amount || 0), 0);
-    const shareText = 'Gabung ONX, setor Gmail dan dapat saldo! Daftar lewat tautanku: ' + link;
+    const shareText = () => 'Gabung ONX, setor Gmail dan dapat saldo! Daftar lewat tautanku: ' + link;
+    const needLink = () => { if (!link) { toast('Kode undangan sedang disiapkan, coba lagi sebentar.'); return true; } return false; };
     const share = () => {
-      if (navigator.share) navigator.share({ title: 'ONX', text: shareText, url: link }).catch(() => {});
-      else copy(shareText, 'Pesan undangan tersalin.');
+      if (needLink()) return;
+      if (navigator.share) navigator.share({ title: 'ONX', text: shareText(), url: link }).catch(() => {});
+      else copy(shareText(), 'Pesan undangan tersalin.');
     };
+    const linkEl = h('code', { title: '' }, link || 'Menyiapkan kode…');
+    const codeEl = h('span', { class: 'ref-code' }, code || '······');
+    const waEl = h('a', { class: 'ref-wa', href: '#', target: '_blank', rel: 'noopener noreferrer', onclick: (e) => { if (needLink()) { e.preventDefault(); return; } waEl.href = 'https://wa.me/?text=' + encodeURIComponent(shareText()); } },
+      h('span', { class: 'ref-wa-ico' }, whatsapp(20)),
+      h('span', { class: 'ref-wa-text' }, 'Kirim lewat WhatsApp'),
+      h('span', { class: 'ref-wa-go' }, icon('chevron', 20)));
+    const apply = (c, legacy) => {
+      code = legacy ? '' : c;
+      link = base + '?ref=' + encodeURIComponent(c);
+      linkEl.textContent = link; linkEl.title = link;
+      codeEl.textContent = legacy ? 'LAMA' : c;
+    };
+    if (link) apply(code);
+    else if (!tabUndang.pending) {
+      tabUndang.pending = S.ensureRefCode(user.id).then((c) => { apply(c); }, () => { tabUndang.pending = null; apply(user.id, true); });
+    } else tabUndang.pending.then((c) => { apply(c); }, () => { apply(user.id, true); });
 
     /* Catatan transaksi -> judul + keterangan ("Rina bergabung" / "Rina menyetor Gmail"). */
     const describe = (t) => {
@@ -494,15 +516,14 @@
         reward('userPlus', rupiah(st.refInvite), 'tiap teman yang daftar'),
         reward('mail', rupiah(st.refGmail), 'tiap Gmail teman diterima')),
       h('div', { class: 'ref-tear', 'aria-hidden': 'true' }),
-      h('p', { class: 'ref-label' }, 'Tautan undanganmu'),
+      h('div', { class: 'ref-label-row' },
+        h('p', { class: 'ref-label' }, 'Tautan undanganmu'),
+        h('button', { class: 'ref-codechip', type: 'button', title: 'Salin kode', onclick: () => { if (code) copy(code, 'Kode undangan tersalin.'); else needLink(); } }, 'Kode ', codeEl)),
       h('div', { class: 'ref-link' },
-        h('code', { title: link }, link),
-        h('button', { class: 'ref-copy', type: 'button', onclick: () => copy(link, 'Tautan undangan tersalin.') }, icon('copy', 18), 'Salin')),
+        linkEl,
+        h('button', { class: 'ref-copy', type: 'button', onclick: () => { if (!needLink()) copy(link, 'Tautan undangan tersalin.'); } }, icon('copy', 18), 'Salin')),
       h('div', { class: 'ref-actions' },
-        h('a', { class: 'ref-wa', href: 'https://wa.me/?text=' + encodeURIComponent(shareText), target: '_blank', rel: 'noopener noreferrer' },
-          h('span', { class: 'ref-wa-ico' }, whatsapp(20)),
-          h('span', { class: 'ref-wa-text' }, 'Kirim lewat WhatsApp'),
-          h('span', { class: 'ref-wa-go' }, icon('chevron', 20))),
+        waEl,
         h('button', { class: 'ref-share', type: 'button', onclick: share }, icon('send', 18), 'Bagikan')));
 
     /* Takik tiket di kiri-kanan garis putus-putus: posisinya diukur supaya tetap pas berapa pun tinggi kartu. */
