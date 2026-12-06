@@ -352,3 +352,183 @@ tbody tr:hover { background: #f8fbff; }
 .auth-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line, rgba(120,130,160,.3)); }
 .auth-box .tabs { margin-bottom: 16px; }
+
+/* ---------- ONEX: perbaikan logo (tidak boleh melar / gepeng) ---------- */
+img.logo-img, .brand img.logo-img, .auth-copy .brand img.logo-img, .app-header .app-logo img.logo-img {
+  width: auto; max-width: 100%; aspect-ratio: 720 / 211; object-fit: contain; border-radius: 0; box-shadow: none; background: none;
+}
+img.logo-img { height: 34px; }
+img.logo-img.logo-sm { height: 26px; }
+img.logo-img.logo-lg, .auth-copy .brand img.logo-img.logo-lg { height: 56px; }
+.auth-copy .brand-wordmark { width: auto; }
+
+/* ---------- ONEX: kolom kode undangan terkunci ---------- */
+.lock-wrap { position: relative; display: block; }
+.lock-wrap input { width: 100%; padding-right: 46px; }
+.lock-ico { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); display: grid; pointer-events: none; }
+.ref-input { text-transform: uppercase; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.ref-input::placeholder { text-transform: none; letter-spacing: 0; }
+.ref-input.is-locked, .ref-input.is-locked:focus { background: rgb(var(--prgb,37 99 235) / .08); border-color: rgb(var(--prgb,37 99 235) / .35); color: var(--ink, inherit); font-weight: 700; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- ONEX: profil (avatar + edit) ---------- */
+.avatar-edit { position: relative; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; margin-bottom: 8px; }
+.avatar-edit .profile-avatar { margin-bottom: 0; display: block; }
+.avatar-cam { position: absolute; right: -2px; bottom: -2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--grad); border: 3px solid #fff; box-shadow: 0 6px 14px -6px rgba(30,70,170,.7); }
+.profile-fallback { font-weight: 700; font-family: var(--font-display, inherit); }
+.profile-avatar.profile-fallback { font-size: 38px; line-height: 1; }
+.who-avatar.profile-fallback { display: grid; place-items: center; font-size: 13px; }
+.profile-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+.pe-form { display: grid; gap: 14px; }
+.pe-form .field { margin: 0; }
+.pe-preview { display: grid; place-items: center; }
+.pe-avatar { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; border: 4px solid #fff; box-shadow: 0 10px 24px -10px rgba(30,70,170,.6); display: grid; place-items: center; font-size: 44px; color: #fff; background: var(--grad-hero, var(--grad)); }
+.pe-photo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pe-crop { display: grid; gap: 10px; justify-items: center; }
+.pe-stage { width: min(248px, 100%); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 10px 28px -12px rgba(30,70,170,.65); touch-action: none; background: #fff; }
+.pe-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.pe-canvas:active { cursor: grabbing; }
+.pe-zoom-row { display: flex; align-items: center; gap: 10px; width: min(248px, 100%); color: var(--muted); font-weight: 700; }
+.pe-zoom { flex: 1; accent-color: var(--primary, #2563eb); height: 28px; }
+
+/* ---------- ONEX: halaman login di HP ---------- */
+@media (max-width: 799px) {
+  .auth { min-height: 100dvh; align-content: start; justify-items: stretch; gap: 18px; max-width: 460px;
+    padding: calc(28px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .auth-copy { text-align: center; display: grid; justify-items: center; gap: 0; padding: 6px 8px 0; }
+  .auth-copy .brand { margin: 0 0 14px; justify-content: center; flex: none; }
+  .auth-copy .brand img.logo-img.logo-lg { height: 50px; filter: drop-shadow(0 8px 14px rgba(37,99,235,.28)); }
+  .auth-copy h1 { font-size: 26px; line-height: 1.18; margin: 0 0 8px; }
+  .auth-copy p { font-size: 14px; max-width: 30ch; margin: 0 auto; }
+  .auth-box { padding: 22px 18px 20px; border-radius: 28px; box-shadow: 0 24px 50px -24px rgb(var(--shrgb,20 60 140) / .5), inset 0 1.5px 0 rgba(255,255,255,.9); }
+  .auth-box h2 { font-size: 21px; }
+  .auth-box .lead { font-size: 14px; margin-bottom: 14px; }
+  .auth-box .tabs { margin-bottom: 18px; }
+  .auth-box .tab { min-height: 44px; font-size: 15px; }
+  .auth-form { gap: 16px; }
+  .auth-box input[type=text], .auth-box input[type=password] { min-height: 52px; font-size: 16px; }
+  .auth-box .btn { min-height: 52px; font-size: 16px; font-weight: 700; }
+  .auth-box .btn-google { min-height: 52px; font-weight: 600; }
+  .auth-or { margin: 18px 0; }
+  .auth-note { font-size: 12px; line-height: 1.5; text-align: center; margin-top: 14px; }
+}
+@media (max-width: 380px) {
+  .auth-copy h1 { font-size: 23px; }
+  .auth-box { padding: 20px 14px 18px; }
+}
+
+/* ---------- ONEX: login/daftar di HP dibuat ringkas (tanpa scroll) ---------- */
+@media (max-width: 799px) {
+  .auth { gap: 10px; padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .auth-copy { padding: 0; }
+  .auth-copy h1, .auth-copy > p { display: none; }
+  .auth-copy .brand { margin: 0; }
+  .auth-copy .brand img.logo-img.logo-lg { height: 34px; filter: drop-shadow(0 5px 10px rgba(37,99,235,.25)); }
+  .auth-box { padding: 14px 14px 12px; border-radius: 24px; }
+  .auth-box h2 { font-size: 18px; margin: 0 0 2px !important; }
+  .auth-box .lead { display: none; }
+  .auth-box .tabs { margin-bottom: 10px; padding: 3px; }
+  .auth-box .tab { min-height: 36px; font-size: 14px; padding-block: 0; }
+  .auth-form { gap: 8px; margin-top: 0; }
+  .auth-form .field { gap: 4px; }
+  .auth-form .field-label { font-size: 13px; }
+  .auth-box .field-hint:not(.pw-match) { display: none; }
+  .auth-box input[type=text], .auth-box input[type=password] { min-height: 44px; padding-block: 8px; font-size: 16px; }
+  .auth-box .pw-toggle { width: 32px; height: 32px; }
+  .auth-box .btn, .auth-box .btn-google { min-height: 46px; font-size: 15px; }
+  .auth-form .btn { margin-top: 2px; }
+  .pw-meter-row { margin-top: -2px; min-height: 12px; }
+  .pw-meter i { height: 4px; }
+  .pw-match { margin-top: -4px; font-size: 12px; }
+  .auth-or { margin: 10px 0; font-size: 11px; }
+  .auth-note { font-size: 11px; line-height: 1.4; margin-top: 8px; }
+}
+@media (max-width: 799px) and (max-height: 700px) { .auth-note { display: none; } }
+@media (max-width: 799px) and (max-height: 620px) {
+  .auth { padding-top: 8px; gap: 6px; }
+  .auth-copy .brand img.logo-img.logo-lg { height: 28px; }
+  .auth-box input[type=text], .auth-box input[type=password] { min-height: 40px; }
+  .auth-box .btn, .auth-box .btn-google { min-height: 42px; }
+  .auth-box .tab { min-height: 32px; }
+  .auth-form { gap: 6px; }
+  .auth-or { margin: 6px 0; }
+  .pw-meter-row { display: none; }
+}
+@media (max-width: 799px) and (max-height: 620px) { .auth-box h2 { display: none; } }
+
+/* ---------- ONEX: avatar huruf selalu tepat di tengah lingkaran ---------- */
+.profile-fallback, .avatar-edit .profile-avatar.profile-fallback, .who-avatar.profile-fallback, .pe-avatar.profile-fallback {
+  display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1; padding: 0; text-transform: uppercase;
+}
+
+/* ---------- halaman masuk: penjelasan + syarat & ketentuan ---------- */
+.auth-points { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; max-width: 46ch; }
+.auth-points li { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.auth-points strong { color: var(--ink); }
+.auth-pt-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 13px var(--font-display); color: #fff; background: var(--grad); }
+.auth-tos { margin-top: 18px; font-size: 13px; }
+.link-btn { all: unset; cursor: pointer; color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; -webkit-tap-highlight-color: transparent; }
+.link-btn:hover { opacity: .85; }
+.link-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.auth-tos-note { text-align: center; }
+.tos-body section + section { margin-top: 14px; }
+.tos-body h3 { font: 600 15px var(--font-display); margin-bottom: 6px; color: var(--ink); }
+.tos-body ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.tos-body .row { margin-top: 18px; }
+
+@media (max-width: 799px) {
+  .auth-copy > p.auth-intro { display: block; font-size: 13px; line-height: 1.5; max-width: 34ch; margin: 10px auto 0; text-align: center; }
+  .auth-points { margin: 12px 0 0; gap: 8px; max-width: 100%; text-align: left; justify-self: stretch; }
+  .auth-points li { font-size: 13px; line-height: 1.4; }
+  .auth-points li > span:last-child { flex: 1; min-width: 0; }
+  .auth-pt-n { width: 22px; height: 22px; font-size: 12px; }
+  .auth-copy > p.auth-tos { display: none; }
+}
+
+/* HP: penjelasan cukup satu paragraf singkat di atas form (langkah 1-2-3 hanya di layar lebar) */
+@media (max-width: 799px) {
+  .auth-points { display: none; }
+  .auth-copy > p.auth-intro { margin-top: 8px; font-size: 13px; max-width: 32ch; }
+}
+
+/* ---------- peringkat: podium top 3 + foto ---------- */
+.lb-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid #fff; box-shadow: 0 2px 6px rgb(var(--shrgb,20 60 140) / .25); }
+.lb-avatar.profile-fallback { display: grid; place-items: center; font-size: 15px; }
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin: 6px 0 4px; }
+.podium:has(.pod:only-child) { grid-template-columns: 1fr; max-width: 160px; margin-inline: auto; }
+.pod { display: grid; justify-items: center; min-width: 0; }
+.pod-who { display: grid; justify-items: center; gap: 2px; padding: 0 2px 8px; position: relative; max-width: 100%; text-align: center; }
+.pod-crown { font-size: 22px; line-height: 1; margin-bottom: -4px; }
+.pod-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; box-shadow: 0 8px 18px -8px rgba(30,70,170,.55); }
+.pod-avatar.profile-fallback { display: grid; place-items: center; font-size: 22px; }
+.pod-1 .pod-avatar { width: 72px; height: 72px; font-size: 28px; border-color: #f5c542; }
+.pod-2 .pod-avatar { border-color: #b8c2d0; }
+.pod-3 .pod-avatar { border-color: #d9a273; }
+.pod-name { font: 600 13px var(--font-display); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.pod-n { font-size: 12px; color: var(--muted); }
+.pod-block { width: 100%; display: grid; place-items: start center; padding-top: 8px; border-radius: 16px 16px 0 0; font: 800 26px var(--font-display); }
+.pod-1 .pod-block { height: 96px; background: linear-gradient(#fde68a, #f5c542); color: #7a4e00; }
+.pod-2 .pod-block { height: 72px; background: linear-gradient(#e8edf3, #c3ccd9); color: #475569; }
+.pod-3 .pod-block { height: 56px; background: linear-gradient(#f6dcc6, #deac80); color: #7a4318; }
+.pod.is-me .pod-name { color: var(--primary); }
+.lb-list { margin-top: 6px; }
+
+/* HP: penjelasan login versi ringkas */
+.auth-intro .intro-short { display: none; }
+@media (max-width: 799px) {
+  .auth-intro .intro-long { display: none; }
+  .auth-intro .intro-short { display: inline; }
+  .auth-copy > p.auth-intro { max-width: 36ch; }
+}
+
+/* HP: penjelasan sedang: paragraf + 3 langkah ringkas berdampingan */
+.auth-pt-t { display: block; }
+.pt-short { display: none; }
+@media (max-width: 799px) {
+  .auth-copy > p.auth-intro { max-width: 38ch; font-size: 13px; line-height: 1.5; }
+  .auth-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; width: 100%; }
+  .auth-points li { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); font-size: 12px; line-height: 1.35; }
+  .auth-points strong { display: block; font-size: 13px; }
+  .pt-long { display: none; }
+  .pt-short { display: block; }
+  .auth-pt-n { width: 22px; height: 22px; font-size: 12px; }
+}

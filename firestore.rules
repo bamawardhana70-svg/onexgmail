@@ -46,7 +46,7 @@ service cloud.firestore {
       allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
       // Akun baru selalu mulai dengan saldo 0. Saldo hanya bisa diubah owner.
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'photo', 'saldo', 'joinedAt', 'referredBy', 'ip'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'photo', 'thumb', 'saldo', 'joinedAt', 'referredBy', 'ip'])
         // Undang teman: pengundang harus akun lain yang benar-benar ada.
         && (!('referredBy' in request.resource.data)
             || (request.resource.data.referredBy is string
@@ -54,9 +54,10 @@ service cloud.firestore {
                 && exists(/databases/$(database)/documents/users/$(request.resource.data.referredBy))))
         && request.resource.data.saldo == 0
         && (!('ip' in request.resource.data) || (request.resource.data.ip is string && request.resource.data.ip.matches('^[0-9a-f]{64}$')))
+        && (!('thumb' in request.resource.data) || (request.resource.data.thumb is string && request.resource.data.thumb.size() <= 6000 && request.resource.data.thumb.matches('^data:image/jpeg;base64,.*$')))
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
         && request.resource.data.email == request.auth.token.email.lower();
-      // Penyetor hanya boleh mengisi / mengubah nomor WhatsApp miliknya sendiri (format 628xxxxxxxxxx).
+      // Penyetor hanya boleh mengubah data miliknya sendiri: nomor WhatsApp (format 628xxxxxxxxxx), nama, dan foto.
       allow update: if isOwner()
         || (signedIn() && request.auth.uid == uid
             && cfgOff() && notBanned()
@@ -65,6 +66,17 @@ service cloud.firestore {
                 && request.resource.data.wa is string
                 && request.resource.data.wa.matches('^628[0-9]{8,12}$')
                 && request.resource.data.waAt is string)
+              ||
+              // Edit profil: nama (1-30 karakter) dan foto (JPEG kecil berbentuk data URL, foto Google, atau kosong = tanpa foto).
+              (onlyKeys(['name', 'photo', 'thumb'])
+                && (!('thumb' in request.resource.data) || (request.resource.data.thumb is string && request.resource.data.thumb.size() <= 6000 && (request.resource.data.thumb == '' || request.resource.data.thumb.matches('^data:image/jpeg;base64,.*$'))))
+                && request.resource.data.name is string
+                && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
+                && request.resource.data.photo is string
+                && (request.resource.data.photo == ''
+                    || (request.resource.data.photo.size() <= 70000
+                        && ((request.resource.data.photo.split(',').size() == 2 && request.resource.data.photo.split(',')[0] == 'data:image/jpeg;base64')
+                            || request.resource.data.photo.matches('^https://[a-z0-9.-]*googleusercontent[.]com/.*$')))))
               ||
               // Sidik IP (hash) hanya boleh diisi sekali, tidak bisa diubah belakangan.
               (onlyKeys(['ip'])

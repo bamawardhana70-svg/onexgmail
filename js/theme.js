@@ -81,6 +81,11 @@
   };
   // Tema dikunci: selalu terang + GUI Default. Pilihan lama (gelap/sistem/Pop Kapsul) di perangkat dibuang.
   store.set(KEY, null); store.set(SKIN_KEY, null);
+  // Liquid Glass (navigasi kapsul kaca melayang): pilihan penyetor, tersimpan di perangkat; bawaan AKTIF.
+  const LIQUID_KEY = 'onex.liquid';
+  const liquidOn = () => store.get(LIQUID_KEY) !== '0';
+  const applyLiquid = () => { document.documentElement.dataset.liquid = liquidOn() ? '1' : '0'; };
+  function setLiquid(on) { store.set(LIQUID_KEY, on ? '1' : '0'); applyLiquid(); }
   const readMode = () => 'light';
   let pref = 'light';
   const readSkin = () => 'biru';
@@ -113,6 +118,7 @@
   function apply() {
     const mode = effective();
     document.documentElement.dataset.theme = mode;
+    applyLiquid();
     applySkin(mode);
     listeners.forEach((fn) => fn(mode));
   }
@@ -125,6 +131,7 @@
   window.ONEX.theme = {
     pref: () => pref, effective, set, refresh: apply, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     forced,
+    liquid: { on: liquidOn, set: setLiquid },
     skin: { id: () => skinId, order: ORDER, get: getSkin, set: setSkin }
   };
   apply();

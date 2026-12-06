@@ -154,6 +154,7 @@
   let authEl = null;
   function auth() { return authEl || (authEl = buildAuth()); }
 
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   const EYE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="eye-on" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle class="eye-on" cx="12" cy="12" r="3"/><path class="eye-off" d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.4 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68"/><path class="eye-off" d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path class="eye-off" d="m2 2 20 20"/></svg>';
 
   function passwordInput(attrs) {
@@ -181,12 +182,51 @@
   }
   const PW_LABEL = ['', 'Lemah', 'Cukup', 'Bagus', 'Kuat'];
 
+  /** Isi Syarat & Ketentuan untuk halaman masuk (statis; versi lengkap dengan angka terkini ada di Profil). */
+  const TOS_SECTIONS = [
+    ['Penggunaan layanan', [
+      'Dengan masuk dan memakai ONEX, kamu menyetujui syarat dan ketentuan ini.',
+      'Kamu menyatakan berhak atas akun Gmail yang disetor dan tidak melanggar hukum atau ketentuan layanan Google.',
+      'Satu orang satu akun. Akun ganda atau data palsu boleh ditutup tanpa pemberitahuan.']],
+    ['Setoran & saldo', [
+      'Gmail yang disetor harus berasal dari stok yang dibagikan untuk akunmu; selain itu otomatis ditolak.',
+      'Saldo bertambah saat owner menerima setoran (atau otomatis setelah masa tinjau), sebesar harga per Gmail yang berlaku.',
+      'Setoran yang ditolak tidak menambah saldo. Saldo hasil kecurangan dapat dibatalkan.']],
+    ['Penarikan', [
+      'Metode: DANA, GoPay, ShopeePay, dan LinkAja. Pastikan nomor tujuan benar; kesalahan nomor menjadi tanggung jawabmu.',
+      'Saldo dipotong saat owner menyetujui penarikan. Penarikan yang ditolak tidak memotong saldo.',
+      'Owner dapat menunda penarikan untuk pemeriksaan.']],
+    ['Data & privasi', [
+      'ONEX menyimpan nama, email, foto profil, nomor WhatsApp, setoran, dan riwayat transaksimu untuk menjalankan layanan.',
+      'Datamu hanya bisa dibaca olehmu dan owner. Hanya nama dan jumlah setoran mingguanmu yang tampil di Peringkat Mingguan.']],
+    ['Perubahan aturan', [
+      'Aturan, harga, minimum tarik, dan metode penarikan dapat berubah sewaktu-waktu. Keputusan owner atas status setoran dan penarikan bersifat final.']]
+  ];
+  function openTerms() {
+    ONEX.ui.modal('Syarat & Ketentuan ONEX', (close) => h('div', { class: 'tos-body' },
+      TOS_SECTIONS.map(([t, items]) => h('section', {}, h('h3', {}, t), h('ul', {}, items.map((x) => h('li', {}, x))))),
+      h('div', { class: 'row row-end' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: close }, 'Mengerti'))), { wide: true });
+  }
+  const termsLink = (label) => h('button', { type: 'button', class: 'link-btn', onclick: openTerms }, label);
+
   function buildAuth() {
-    const st = { mode: 'masuk', busy: false };
+    const st = { mode: S.pendingRef() ? 'daftar' : 'masuk', busy: false, refInput: null, refLocked: false };
     const box = h('div', { class: 'auth-box' });
+    /** Kode undangan yang diketik manual (hanya di tab Daftar dan bila tidak terkunci dari tautan). '' bila kosong. */
+    const manualRef = () => {
+      if (st.mode !== 'daftar' || st.refLocked || !st.refInput) return '';
+      const c = st.refInput.value.trim().toUpperCase();
+      if (c && !S.isRefCode(c)) throw new Error('Kode undangan harus 6 karakter huruf/angka (tanpa I, O, 0, 1).');
+      return c;
+    };
     const google = googleButton('Lanjutkan dengan Google', () => attempt(async () => {
+      const manual = manualRef();
       google.disabled = true;
-      try { await S.signInGoogle(); } finally { google.disabled = false; }
+      try {
+        if (manual) S.setPendingRef(manual);
+        const res = await S.signInGoogle();
+        if (manual && res === 'cancelled') S.clearPendingRef();
+      } catch (e) { if (manual) S.clearPendingRef(); throw e; } finally { google.disabled = false; }
     }));
 
     function draw(focus) {
@@ -194,6 +234,16 @@
       const uname = h('input', { type: 'text', name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, maxLength: 21, required: true, placeholder: 'contoh: budi_01' });
       const pw = passwordInput({ name: 'password', autocomplete: reg ? 'new-password' : 'current-password', placeholder: reg ? 'Minimal ' + S.PASSWORD_MIN + ' karakter, huruf + angka' : 'Password' });
       const pw2 = reg ? passwordInput({ name: 'password2', autocomplete: 'new-password', placeholder: 'Ketik ulang password' }) : null;
+
+      /* Kode undangan: terisi otomatis + terkunci bila datang dari tautan undangan; bila tidak, boleh diisi manual (opsional). */
+      const linkRef = reg ? S.pendingRef() : '';
+      st.refLocked = !!linkRef;
+      const refShown = linkRef.length === 6 ? linkRef : linkRef.slice(0, 4) + '••••';
+      st.refInput = reg ? h('input', { type: 'text', name: 'ref', class: 'ref-input' + (linkRef ? ' is-locked' : ''), autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: false, maxLength: 6, readOnly: !!linkRef, placeholder: 'Opsional, 6 karakter', inputMode: 'text', value: linkRef ? refShown : '', 'aria-readonly': linkRef ? 'true' : null }) : null;
+      const refField = reg ? field('Kode undangan', linkRef
+        ? h('span', { class: 'lock-wrap' }, st.refInput, h('span', { class: 'lock-ico', 'aria-hidden': 'true', innerHTML: LOCK_SVG }))
+        : st.refInput,
+        linkRef ? 'Terisi otomatis dari tautan undangan temanmu dan tidak bisa diubah.' : 'Punya kode dari teman? Isi di sini. Boleh dikosongkan.') : null;
 
       const meter = reg ? h('span', { class: 'pw-meter', dataset: { level: '0' } }, h('i'), h('i'), h('i'), h('i')) : null;
       const meterTxt = reg ? h('span', { class: 'pw-meter-txt' }, '') : null;
@@ -216,11 +266,16 @@
         e.preventDefault();
         if (st.busy) return;
         st.busy = true; submit.disabled = true; submit.textContent = reg ? 'Membuat akun…' : 'Memeriksa…';
+        let manual = '';
         const ok = await attempt(async () => {
-          if (reg) await S.signUpUsername(uname.value, pw.input.value, pw2.input.value);
-          else await S.signInUsername(uname.value, pw.input.value);
+          if (reg) {
+            manual = manualRef();
+            if (manual) S.setPendingRef(manual);
+            await S.signUpUsername(uname.value, pw.input.value, pw2.input.value);
+          } else await S.signInUsername(uname.value, pw.input.value);
           return true;
         });
+        if (!ok && manual) S.clearPendingRef();
         st.busy = false; submit.disabled = false; submit.textContent = idle;
         if (ok) { pw.input.value = ''; if (pw2) pw2.input.value = ''; return; }
         if (!reg) { pw.input.value = ''; pw.input.focus(); }
@@ -230,6 +285,7 @@
         reg ? h('div', { class: 'pw-meter-row' }, meter, meterTxt) : null,
         reg ? field('Ulangi password', pw2.wrap, null) : null,
         matchTxt,
+        refField,
         submit);
 
       const switchTo = (mode) => { st.mode = mode; draw(true); };
@@ -241,8 +297,9 @@
         h('div', { class: 'auth-or' }, h('span', {}, 'atau')),
         google,
         h('p', { class: 'auth-note' }, reg
-          ? 'Simpan passwordmu baik-baik: tidak ada pemulihan lewat email untuk akun username. Daftar lewat Google dibuat otomatis saat pertama kali masuk.'
-          : 'Belum punya akun? Pilih Daftar, atau langsung lanjutkan dengan Google. Akun Google baru dibuat otomatis.'));
+          ? 'Simpan passwordmu baik-baik: akun username tidak bisa dipulihkan lewat email. Kode undangan yang tidak dikenal akan diabaikan.'
+          : 'Belum punya akun? Pilih Daftar, atau langsung lanjutkan dengan Google. Akun Google baru dibuat otomatis.'),
+        h('p', { class: 'auth-note auth-tos-note' }, 'Dengan melanjutkan, kamu menyetujui ', termsLink('Syarat & Ketentuan'), '.'));
       if (focus) uname.focus();
     }
 
@@ -251,7 +308,13 @@
       h('div', { class: 'auth-copy' },
         h('div', { class: 'brand brand-wordmark' }, ONEX.ui.logo('logo-lg')),
         h('h1', {}, 'Setor Gmail, pantau hasilnya.'),
-        h('p', {}, 'Tempel daftar Gmail, lihat status verifikasi satu per satu, dan tarik saldo setelah disetujui.')),
+        h('p', { class: 'auth-intro' }, h('span', { class: 'intro-long' }, 'ONEX adalah platform setoran Gmail: kamu mengerjakan Gmail yang dibagikan, menyetornya, lalu saldo masuk setelah disetujui.'), h('span', { class: 'intro-short' }, 'ONEX adalah platform setoran Gmail. Kerjakan Gmail yang dibagikan, setor, lalu saldo masuk setelah disetujui dan bisa ditarik ke DANA, GoPay, ShopeePay, atau LinkAja.')),
+        h('ul', { class: 'auth-points' },
+          [['1', 'Setor', 'Tempel daftar Gmail, sistem langsung mengecek statusnya.', 'Tempel daftar Gmail'],
+           ['2', 'Pantau', 'Lihat status tiap Gmail: Menunggu, Ditinjau, Diterima, atau Ditolak.', 'Lihat status tiap Gmail'],
+           ['3', 'Tarik', 'Saldo yang disetujui bisa ditarik ke DANA, GoPay, ShopeePay, atau LinkAja.', 'Cairkan ke e\u2011wallet']]
+            .map(([n, t, d, ds]) => h('li', {}, h('span', { class: 'auth-pt-n', 'aria-hidden': 'true' }, n), h('span', { class: 'auth-pt-t' }, h('strong', {}, t), h('span', { class: 'pt-long' }, ' ' + d), h('span', { class: 'pt-short' }, ds))))),
+        h('p', { class: 'auth-tos' }, 'Dengan masuk, kamu menyetujui ', termsLink('Syarat & Ketentuan'), ' ONEX.')),
       box);
   }
 
@@ -308,7 +371,7 @@
       h('div', { class: 'drawer-scrim', onclick: () => setMenu(false) }),
       h('aside', { class: 'drawer', 'aria-label': 'Menu' },
         h('div', { class: 'drawer-head' },
-          user.photo ? h('img', { class: 'who-avatar', src: user.photo, alt: '', referrerPolicy: 'no-referrer' }) : null,
+          avatar(user, 'who-avatar'),
           h('div', { class: 'drawer-who' }, h('strong', {}, user.name), h('span', {}, S.idLabel(user))),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup menu', onclick: () => setMenu(false) }, icon('close', 22))),
         link('home', 'home', 'Beranda'), link('setor', 'send', 'Stor'), link('checker', 'search', 'Checker Gmail'), link('peringkat', 'trophy', 'Peringkat Mingguan'),
@@ -654,6 +717,148 @@
   }
 
   /* ---------- profil ---------- */
+  /* ---------- profil: avatar, edit nama + foto, ubah password ---------- */
+  const CAM_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  const initialOf = (name) => (Array.from(String(name || '').trim())[0] || '?').toUpperCase();
+
+  /** Avatar: foto bila ada, kalau tidak huruf pertama nama di lingkaran gradasi. */
+  function avatar(user, cls) {
+    const letter = () => h('span', { class: cls + ' profile-fallback', 'aria-hidden': 'true' }, initialOf(user.name));
+    if (!user.photo) return letter();
+    const img = h('img', { class: cls, src: user.photo, alt: '', referrerPolicy: 'no-referrer' });
+    img.addEventListener('error', () => img.replaceWith(letter())); // foto gagal dimuat -> huruf
+    return img;
+  }
+
+  /** Muat berkas foto -> elemen Image. Gagal (mis. HEIC) -> pesan yang jelas. */
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('Pilih berkas gambar (JPG atau PNG).'));
+      if (file.size > 12 * 1024 * 1024) return reject(new Error('Foto terlalu besar (maksimal 12 MB).'));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Foto tidak bisa dibuka. Pakai format JPG atau PNG.')); };
+      img.src = url;
+    });
+  }
+
+  /** Pemangkas foto persegi: geser untuk memosisikan, slider untuk zoom. toDataURL() menghasilkan JPEG 256 px. */
+  function cropper(img) {
+    const SIZE = 248, OUT = 256;
+    const canvas = h('canvas', { width: SIZE, height: SIZE, class: 'pe-canvas', 'aria-label': 'Geser foto untuk mengatur posisi' });
+    const ctx = canvas.getContext('2d');
+    const base = SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+    const st = { z: 1, ox: 0, oy: 0 };
+    const dims = () => ({ dw: img.naturalWidth * base * st.z, dh: img.naturalHeight * base * st.z });
+    const clamp = () => { const { dw, dh } = dims(); st.ox = Math.min(0, Math.max(SIZE - dw, st.ox)); st.oy = Math.min(0, Math.max(SIZE - dh, st.oy)); };
+    const draw = () => { clamp(); const { dw, dh } = dims(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, SIZE, SIZE); ctx.drawImage(img, st.ox, st.oy, dw, dh); };
+    { const { dw, dh } = dims(); st.ox = (SIZE - dw) / 2; st.oy = (SIZE - dh) / 2; }
+    draw();
+
+    let drag = null;
+    canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => { if (!drag) return; const k = SIZE / canvas.getBoundingClientRect().width; st.ox = drag.ox + (e.clientX - drag.x) * k; st.oy = drag.oy + (e.clientY - drag.y) * k; draw(); });
+    const stop = () => { drag = null; };
+    canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop);
+
+    const zoom = h('input', { type: 'range', class: 'pe-zoom', min: '1', max: '3', step: '0.01', value: '1', 'aria-label': 'Zoom foto' });
+    zoom.addEventListener('input', () => {
+      const before = dims(); const cx = (SIZE / 2 - st.ox) / before.dw, cy = (SIZE / 2 - st.oy) / before.dh;
+      st.z = Number(zoom.value); const after = dims();
+      st.ox = SIZE / 2 - cx * after.dw; st.oy = SIZE / 2 - cy * after.dh; draw();
+    });
+
+    const toDataURL = () => {
+      const out = document.createElement('canvas'); out.width = out.height = OUT;
+      const o = out.getContext('2d'); const k = OUT / SIZE; const { dw, dh } = dims();
+      o.fillStyle = '#fff'; o.fillRect(0, 0, OUT, OUT); o.drawImage(img, st.ox * k, st.oy * k, dw * k, dh * k);
+      let q = 0.86, url = out.toDataURL('image/jpeg', q);
+      while (url.length > 60000 && q > 0.4) { q -= 0.1; url = out.toDataURL('image/jpeg', q); }
+      return url;
+    };
+    const el = h('div', { class: 'pe-crop' }, h('div', { class: 'pe-stage' }, canvas), h('div', { class: 'pe-zoom-row' }, h('span', {}, '−'), zoom, h('span', {}, '+')),
+      h('p', { class: 'field-hint', style: 'text-align:center' }, 'Geser foto untuk mengatur posisi, geser slider untuk zoom.'));
+    return { el, toDataURL };
+  }
+
+  function profileForm(user, onDone) {
+    const gPhoto = S.googlePhoto();
+    const st = { photo: user.photo || '', crop: null, busy: false };
+    const nameInput = h('input', { type: 'text', name: 'name', maxLength: S.NAME_MAX, required: true, autocomplete: 'nickname', value: user.name || '' });
+    const preview = h('div', { class: 'pe-preview' });
+    const cropBox = h('div', {});
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+    const paint = () => {
+      const shown = st.crop ? null : { name: nameInput.value || user.name, photo: st.photo };
+      preview.replaceChildren(...(shown ? [avatar(shown, 'pe-avatar')] : []));
+      preview.hidden = !shown;
+      removeBtn.hidden = !(st.photo || st.crop);
+      googleBtn.hidden = !gPhoto || (st.photo && st.photo.startsWith('data:'));
+    };
+    const pick = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => file.click() }, 'Pilih foto');
+    const removeBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: () => { st.photo = ''; st.crop = null; cropBox.replaceChildren(); paint(); } }, 'Hapus foto');
+    const googleBtn = h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: async () => {
+      googleBtn.disabled = true; googleBtn.textContent = 'Memuat…';
+      const b64 = await S.photoToBase64(gPhoto);
+      googleBtn.disabled = false; googleBtn.textContent = 'Pakai foto Google';
+      if (!b64) return toast('Foto Google tidak bisa diambil sekarang. Coba lagi atau pilih foto sendiri.', 'bad');
+      st.photo = b64; st.crop = null; cropBox.replaceChildren(); paint();
+    } }, 'Pakai foto Google');
+    file.addEventListener('change', () => attempt(async () => {
+      const f = file.files && file.files[0]; file.value = '';
+      if (!f) return;
+      const img = await loadImage(f);
+      st.crop = cropper(img); cropBox.replaceChildren(st.crop.el); paint();
+    }));
+    nameInput.addEventListener('input', () => { if (!st.crop) paint(); });
+
+    const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Simpan');
+    const cancel = h('button', { class: 'btn', type: 'button', onclick: () => onDone(false) }, 'Batal');
+    const form = h('form', { class: 'pe-form', noValidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      if (st.busy) return;
+      st.busy = true; submit.disabled = true; submit.textContent = 'Menyimpan…';
+      const ok = await attempt(async () => {
+        const photo = st.crop ? st.crop.toDataURL() : st.photo;
+        await S.saveProfile(user.id, { name: nameInput.value, photo });
+        return true;
+      });
+      st.busy = false; submit.disabled = false; submit.textContent = 'Simpan';
+      if (ok) { toast('Profil diperbarui.', 'ok'); onDone(true); }
+    } },
+      preview, cropBox,
+      h('div', { class: 'pe-photo-actions' }, pick, removeBtn, googleBtn, file),
+      field('Nama tampilan', nameInput, 'Maksimal ' + S.NAME_MAX + ' karakter. Nama ini tampil di Peringkat Mingguan.'),
+      h('div', { class: 'row row-end' }, cancel, submit));
+    paint();
+    return form;
+  }
+
+  function passwordForm(onDone) {
+    const cur = passwordInput({ name: 'current', autocomplete: 'current-password', placeholder: 'Password saat ini' });
+    const n1 = passwordInput({ name: 'new', autocomplete: 'new-password', placeholder: 'Minimal ' + S.PASSWORD_MIN + ' karakter, huruf + angka' });
+    const n2 = passwordInput({ name: 'new2', autocomplete: 'new-password', placeholder: 'Ketik ulang password baru' });
+    const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Ubah password');
+    let busy = false;
+    return h('form', { class: 'pe-form', noValidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      busy = true; submit.disabled = true; submit.textContent = 'Menyimpan…';
+      const ok = await attempt(async () => { await S.changePassword(cur.input.value, n1.input.value, n2.input.value); return true; });
+      busy = false; submit.disabled = false; submit.textContent = 'Ubah password';
+      if (ok) { toast('Password diubah.', 'ok'); onDone(); }
+    } },
+      field('Password saat ini', cur.wrap, null),
+      field('Password baru', n1.wrap, null),
+      field('Ulangi password baru', n2.wrap, null),
+      h('div', { class: 'row row-end' }, h('button', { class: 'btn', type: 'button', onclick: onDone }, 'Batal'), submit));
+  }
+
+  function openProfileEditor(user) {
+    modal('Edit profil', (close) => profileForm(user, (saved) => { close(); if (saved) render(); }));
+  }
+
   function tabProfil(user, data) {
     const { icon } = ONEX.ui;
     const st = data.settings;
@@ -697,23 +902,27 @@
       'Kamu menyatakan berhak atas akun Gmail yang disetor dan tidak melanggar hukum atau ketentuan layanan Google.',
       'Owner berhak menolak setoran, membatalkan saldo hasil kecurangan, menunda penarikan untuk pemeriksaan, dan menutup akun yang melanggar aturan.',
       'Keputusan owner atas status setoran dan penarikan bersifat final.',
-      'Akun dimasukkan lewat Google. ONEX menyimpan nama, email, foto profil, nomor WhatsApp, setoran, dan riwayat transaksimu untuk menjalankan layanan. Datamu hanya bisa dibaca olehmu dan owner. Hanya nama dan jumlah setoran mingguanmu yang tampil di Peringkat Mingguan.',
+      'Akun dimasukkan lewat Google atau username dan password. ONEX menyimpan nama, email, foto profil, nomor WhatsApp, setoran, dan riwayat transaksimu untuk menjalankan layanan. Datamu hanya bisa dibaca olehmu dan owner. Hanya nama dan jumlah setoran mingguanmu yang tampil di Peringkat Mingguan.',
       'Aturan, harga, minimum tarik, dan metode penarikan dapat berubah sewaktu-waktu. Perubahan berlaku sejak diumumkan lewat halaman ini atau Beranda.'
     ];
 
     return h('div', { class: 'profile-page' },
       h('section', { class: 'panel profile' },
-        user.photo
-          ? h('img', { class: 'profile-avatar', src: user.photo, alt: '', referrerPolicy: 'no-referrer' })
-          : h('span', { class: 'profile-avatar profile-fallback' }, icon('user', 40)),
+        h('button', { class: 'avatar-edit', type: 'button', 'aria-label': 'Ubah foto profil', onclick: () => openProfileEditor(user) },
+          avatar(user, 'profile-avatar'),
+          h('span', { class: 'avatar-cam', 'aria-hidden': 'true', innerHTML: CAM_SVG })),
         h('h2', {}, user.name),
         h('p', { class: 'lead' }, S.idLabel(user)),
+        h('div', { class: 'profile-actions' },
+          h('button', { class: 'btn btn-sm', type: 'button', onclick: () => openProfileEditor(user) }, 'Edit profil'),
+          S.hasPassword() ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => modal('Ubah password', (close) => passwordForm(close)) }, 'Ubah password') : null),
         h('div', { class: 'wa-row' },
           ONEX.ui.whatsapp(40, true),
           h('div', { class: 'wa-row-text' }, h('span', {}, 'WhatsApp'), h('strong', {}, user.wa ? fmtWa(user.wa) : 'Belum diisi')),
           h('button', { class: 'btn btn-sm', type: 'button', onclick: () => modal('Nomor WhatsApp', (close) => waForm(user, () => { close(); render(); }, false)) }, 'Ubah')),
         h('button', { class: 'btn btn-block', type: 'button', onclick: () => attempt(leave) },
           icon('logout', 18), 'Keluar')),
+      displayPanel(),
       appPanel(),
       h('section', { class: 'panel legal' },
         h('h2', {}, 'Aturan & Syarat Ketentuan'),
@@ -722,7 +931,24 @@
         section('check', 'Status setoran & saldo', status),
         section('download', 'Aturan penarikan', withdraw),
         section('key', 'Syarat & ketentuan', terms),
-        h('p', { class: 'legal-note' }, 'Terakhir diperbarui 6 November 2026.')));
+        h('p', { class: 'legal-note' }, 'Terakhir diperbarui 6 Desember 2026.')));
+  }
+
+  /* ---------- panel Tampilan (Profil): Liquid Glass ---------- */
+  function displayPanel() {
+    const { icon } = ONEX.ui;
+    const T = ONEX.theme && ONEX.theme.liquid;
+    if (!T) return null;
+    const preview = h('div', { class: 'lg-preview', 'aria-hidden': 'true', dataset: { on: T.on() ? '1' : '0' } }, h('div', { class: 'lg-cap' }, h('i'), h('i'), h('i'), h('i'), h('i')));
+    const sw = h('button', { class: 'ios-switch', type: 'button', role: 'switch', 'aria-checked': String(T.on()), 'aria-label': 'Liquid Glass',
+      onclick: () => { const on = !T.on(); T.set(on); sw.setAttribute('aria-checked', String(on)); preview.dataset.on = on ? '1' : '0'; toast(on ? 'Liquid Glass aktif.' : 'Liquid Glass dimatikan.', 'ok'); } });
+    return h('section', { class: 'panel app-panel' },
+      h('h2', {}, 'Tampilan'),
+      h('div', { class: 'app-row lg-row' },
+        h('span', { class: 'app-row-ico' }, icon('layers', 22)),
+        h('div', { class: 'app-row-text' }, h('strong', {}, 'Liquid Glass'), h('span', {}, 'Navigasi bawah jadi kapsul kaca melayang ala iOS. Warna tema tidak berubah.')),
+        sw),
+      preview);
   }
 
   /* ---------- panel Aplikasi (PWA): pasang + cek pembaruan ---------- */
@@ -906,6 +1132,22 @@
   }
 
 
+  /** Podium top 3: urutan tampil 2-1-3, juara 1 di tengah dan paling tinggi. */
+  function podium(top, user) {
+    const order = [1, 0, 2].filter((i) => top[i]);
+    return h('section', { class: 'podium', 'aria-label': 'Podium 3 besar' }, order.map((i) => {
+      const r = top[i], place = i + 1;
+      return h('div', { class: 'pod pod-' + place + (r.id === user.id ? ' is-me' : '') },
+        h('div', { class: 'pod-who' },
+          place === 1 ? h('span', { class: 'pod-crown', 'aria-hidden': 'true' }, '👑') : null,
+          avatar({ name: r.name, photo: r.ph }, 'pod-avatar'),
+          h('strong', { class: 'pod-name' }, r.name),
+          r.id === user.id ? h('b', { class: 'lb-you' }, 'Kamu') : null,
+          h('span', { class: 'pod-n' }, r.stor + ' Gmail')),
+        h('div', { class: 'pod-block' }, h('span', {}, place)));
+    }));
+  }
+
   /* ---------- peringkat penyetor mingguan (data dihitung owner, dibaca dari board/main) ---------- */
   function tabPeringkat(user, data, mine) {
     const { icon } = ONEX.ui;
@@ -928,16 +1170,18 @@
         h('span', { class: 'lb-trophy' }, icon('trophy', 28)),
         h('div', {}, h('strong', {}, 'Setoranmu minggu ini: ' + mineWeek + ' Gmail'),
           h('span', { class: 'lb-sub' }, wk === 'cur'
-            ? (myIdx >= 0 ? 'Peringkat kamu saat ini: #' + (myIdx + 1) : (rows.length ? 'Belum masuk 50 besar. Ayo setor lebih banyak!' : 'Belum ada peringkat minggu ini.'))
+            ? (myIdx >= 0 ? 'Peringkat kamu saat ini: #' + (myIdx + 1) : (rows.length ? 'Belum masuk 25 besar. Ayo setor lebih banyak!' : 'Belum ada peringkat minggu ini.'))
             : (myIdx >= 0 ? 'Peringkat kamu minggu lalu: #' + (myIdx + 1) : 'Kamu tidak masuk peringkat minggu lalu.')))),
       seg,
       h('p', { class: 'lb-range' }, w ? fmt(w.start) + ' – ' + fmt(w.end, true) + ' · diurutkan dari Gmail yang disetor (yang ditolak tidak dihitung)' : 'Peringkat belum tersedia.'),
-      rows.length
-        ? h('ol', { class: 'lb-list' }, rows.slice(0, 50).map((r, i) => h('li', { class: 'lb-row' + (r.id === user.id ? ' is-me' : '') },
-          h('span', { class: 'rank' + (i < 3 ? ' rank-' + (i + 1) : '') }, i + 1),
+      rows.length ? podium(rows.slice(0, 3), user) : null,
+      rows.length > 3
+        ? h('ol', { class: 'lb-list', start: '4' }, rows.slice(3, 25).map((r, i) => h('li', { class: 'lb-row' + (r.id === user.id ? ' is-me' : '') },
+          h('span', { class: 'rank' }, i + 4),
+          avatar({ name: r.name, photo: r.ph }, 'lb-avatar'),
           h('span', { class: 'lb-name' }, r.name, r.id === user.id ? h('b', { class: 'lb-you' }, 'Kamu') : null),
           h('strong', { class: 'lb-n' }, r.stor + ' Gmail'))))
-        : h('p', { class: 'empty' }, board ? 'Belum ada setoran pada minggu ini.' : 'Peringkat akan muncul setelah owner memperbaruinya.'),
+        : (rows.length ? null : h('p', { class: 'empty' }, board ? 'Belum ada setoran pada minggu ini.' : 'Peringkat akan muncul setelah owner memperbaruinya.')),
       board && board.updatedAt ? h('p', { class: 'lb-range' }, 'Diperbarui ' + new Date(board.updatedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '. Nama yang tampil adalah nama akun penyetor.') : null);
   }
 

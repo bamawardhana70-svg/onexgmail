@@ -269,12 +269,13 @@
     provider.setCustomParameters({ prompt: 'select_account' });
     try {
       await auth.signInWithPopup(provider);
+      return 'ok';
     } catch (e) {
       if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
         await auth.signInWithRedirect(provider);
-        return;
+        return 'redirect';
       }
-      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+      if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return 'cancelled';
       throw new Error(friendly(e));
     }
   }
@@ -318,6 +319,98 @@
     if (!pw) throw own('Isi password.');
     if (!USERNAME_RE.test(u)) throw own('Username atau password salah.');
     try { await auth.signInWithEmailAndPassword(usernameEmail(u), pw); } catch (e) { throw new Error(friendly(e)); }
+  }
+
+  /* ---------- kode undangan: isi manual dari form daftar (tautan ?ref= sudah ditangkap otomatis di atas) ---------- */
+  const isRefCode = (c) => REF_CODE_RE.test(String(c || ''));
+  const setPendingRef = (code) => { try { localStorage.setItem(REF_KEY, String(code).toUpperCase()); } catch (e) { /* abaikan */ } };
+  const clearPendingRef = () => clearRef();
+
+  /* ---------- profil: nama, foto, password ----------
+     Foto disimpan sebagai gambar JPEG kecil (data URL, dipangkas persegi 256 px) langsung di dokumen users/{uid}:
+     ONEX tidak memakai Firebase Storage. Foto Google (https://...googleusercontent.com) tetap boleh dipakai. */
+  const PHOTO_MAX_CHARS = 70000;
+  const NAME_MAX = 30;
+  const hasPassword = () => !!(auth && auth.currentUser && (auth.currentUser.providerData || []).some((p) => p && p.providerId === 'password'));
+  const googlePhoto = () => {
+    const u = auth && auth.currentUser;
+    const g = u && (u.providerData || []).find((p) => p && p.providerId === 'google.com');
+    const url = g && g.photoURL;
+    return url && /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(url) ? url : '';
+  };
+  /** Foto Google (URL) -> JPEG base64 256 px, supaya tampil untuk semua orang tanpa bergantung pada server Google.
+      Gagal (offline / diblokir) -> '' ; pemanggil memutuskan cadangannya. */
+  const isGoogleUrl = (u) => /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(String(u || ''));
+  function photoToBase64(url) {
+    return new Promise((resolve) => {
+      if (!isGoogleUrl(url)) return resolve('');
+      const big = String(url).replace(/=s\d+(-c)?$/i, '=s256-c');
+      const img = new Image();
+      const timer = setTimeout(() => resolve(''), 12000);
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 256;
+          const x = c.getContext('2d');
+          const side = Math.min(img.naturalWidth, img.naturalHeight) || 256;
+          x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+          x.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+          let q = 0.86, out = c.toDataURL('image/jpeg', q);
+          while (out.length > 60000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+          resolve(out.length <= PHOTO_MAX_CHARS ? out : '');
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = () => { clearTimeout(timer); resolve(''); };
+      img.src = big;
+    });
+  }
+  /** Foto (data URL JPEG) -> thumbnail 64 px (~2-4 KB) untuk Peringkat Mingguan. '' bila gagal. */
+  function makeThumb(dataUrl) {
+    return new Promise((resolve) => {
+      if (!/^data:image\/jpeg;base64,/.test(String(dataUrl || ''))) return resolve('');
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 64;
+          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64);
+          const side = Math.min(img.naturalWidth, img.naturalHeight) || 64;
+          x.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 64, 64);
+          let q = 0.75, out = c.toDataURL('image/jpeg', q);
+          while (out.length > 5500 && q > 0.3) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+          resolve(out.length <= 6000 ? out : '');
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = () => resolve('');
+      img.src = dataUrl;
+    });
+  }
+  async function saveProfile(userId, { name, photo }) {
+    if (!me) throw new Error('Akun tidak ditemukan.');
+    const n = String(name || '').replace(/\s+/g, ' ').trim();
+    if (!n) throw own('Nama tidak boleh kosong.');
+    if (n.length > NAME_MAX) throw own('Nama maksimal ' + NAME_MAX + ' karakter.');
+    const ph = String(photo || '');
+    if (ph && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph) && !/^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(ph)) throw own('Format foto tidak didukung.');
+    if (ph.length > PHOTO_MAX_CHARS) throw own('Foto terlalu besar. Pilih foto lain.');
+    const thumb = await makeThumb(ph);
+    await guard(() => db.collection('users').doc(userId).update({ name: n, photo: ph, thumb }));
+  }
+  async function changePassword(cur, next, next2) {
+    const u = auth && auth.currentUser;
+    if (!u || !hasPassword()) throw own('Akun ini masuk lewat Google dan tidak punya password.');
+    if (!cur) throw own('Isi password saat ini.');
+    checkPassword(next);
+    if (next !== next2) throw own('Ulangi password baru tidak sama.');
+    if (next === cur) throw own('Password baru harus berbeda dari password lama.');
+    try {
+      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, cur));
+    } catch (e) {
+      if (['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(e.code)) throw new Error('Password saat ini salah.');
+      throw new Error(friendly(e));
+    }
+    try { await u.updatePassword(next); } catch (e) { throw new Error(friendly(e)); }
   }
 
   async function signOut() {
@@ -380,11 +473,20 @@
         clearRef();
         // Akun yang belum punya sidik IP (akun lama / gagal sebelumnya): isi sekali.
         if (ip && !snap.data().ip) { try { await ref.update({ ip }); } catch (e) { /* coba lagi saat login berikutnya */ } }
+        // Foto masih berupa URL Google -> ubah jadi base64 sekali (dicoba lagi di login berikutnya bila gagal).
+        const d0 = snap.data();
+        let cur = d0.photo;
+        if (isGoogleUrl(cur)) { const b64 = await photoToBase64(cur); if (b64) { try { await ref.update({ photo: b64 }); cur = b64; } catch (e) { /* abaikan */ } } }
+        // Thumbnail untuk Peringkat Mingguan: buat sekali bila belum ada.
+        if (!d0.thumb && /^data:image\/jpeg;base64,/.test(String(cur || ''))) { const t = await makeThumb(cur); if (t) { try { await ref.update({ thumb: t }); } catch (e) { /* coba lagi nanti */ } } }
         return;
       }
       const email = String(u.email || '').toLowerCase();
       const name = String(u.displayName || email.split('@')[0] || 'Pengguna').trim().slice(0, 30) || 'Pengguna';
-      const base = { name, email, photo: u.photoURL || '', saldo: 0, joinedAt: now(), ...(ip ? { ip } : {}) };
+      let photo = '';
+      if (u.photoURL) { photo = await photoToBase64(u.photoURL); if (!photo && isGoogleUrl(u.photoURL)) photo = u.photoURL; }
+      const thumb = await makeThumb(photo);
+      const base = { name, email, photo, ...(thumb ? { thumb } : {}), saldo: 0, joinedAt: now(), ...(ip ? { ip } : {}) };
       let inviter = pendingRef();
       // Kode 6 karakter -> UID pengundang lewat koleksi refcodes (tautan lama berisi UID langsung).
       if (REF_CODE_RE.test(inviter)) {
@@ -1416,7 +1518,7 @@
   const Z = (window.ONEX = window.ONEX || {});
   Z.store = {
     METHODS, methodName, MIN_WITHDRAW, MAX_WITHDRAW, OWNER_EMAIL, configured,
-    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signUpUsername, signInUsername, idLabel, normUsername, PASSWORD_MIN, signOut, ensureUser, ensureRefCode, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
+    normalizeWa, saveWhatsapp, onAuth, signInGoogle, signUpUsername, signInUsername, idLabel, isRefCode, setPendingRef, clearPendingRef, saveProfile, changePassword, hasPassword, googlePhoto, photoToBase64, NAME_MAX, normUsername, PASSWORD_MIN, signOut, ensureUser, ensureRefCode, ensureSettings, releaseOldRejected, isOwnerUser, authUser, currentUser,
     listenUser, listenOwner, stopListening, refreshNow, edgeStatus, onChanges, isLoaded, load: () => D,
     parseGmails, submitGmails, checkGmails, addToPool, generatePool, removeFromPool, removeAssigned, restoreAssigned, checkAssigned, expireAssigned, claimDeadline, isCounting, CLAIM_TTL_MS, lockedAssigned, claimGmails, pendingAssigned,
     setSubStatus, autoAcceptDue, payInviteBonuses, ipFingerprint, pendingRef, autoAccAt, autoAccOn, AUTO_ACC_MIN_H, AUTO_ACC_MAX_H, hideSubs, sendMessage, deleteMessage, markMessageRead, MSG_TITLE_MAX, MSG_BODY_MAX, adjustSaldo, setBan, requestWithdraw, requestWithdrawMany, planFullWithdraw, resolveWithdraw, updateSettings, available,

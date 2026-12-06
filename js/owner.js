@@ -1082,12 +1082,12 @@
           h('code', { class: 'pw' }, S.OWNER_EMAIL))));
   }
 
-  /* ---------- publikasi leaderboard untuk penyetor (top 50 minggu ini & minggu lalu) ---------- */
+  /* ---------- publikasi leaderboard untuk penyetor (top 25 minggu ini & minggu lalu) ---------- */
   function boardPayload(d) {
     const mk = (off) => {
       const { st, en } = weekBounds(off), last = new Date(en);
       last.setDate(last.getDate() - 1);
-      return { start: keyOf(st), end: keyOf(last), rows: boardRows(d, off).slice(0, 50).map((r) => ({ id: r.u.id, name: String(r.u.name || 'Penyetor').slice(0, 30), stor: r.stor, acc: r.acc })) };
+      return { start: keyOf(st), end: keyOf(last), rows: boardRows(d, off).slice(0, 25).map((r) => ({ id: r.u.id, name: String(r.u.name || 'Penyetor').slice(0, 30), stor: r.stor, acc: r.acc, ph: /^data:image\/jpeg;base64,/.test(r.u.thumb || '') ? r.u.thumb : '' })) };
     };
     return { weeks: { cur: mk(0), prev: mk(-1) } };
   }

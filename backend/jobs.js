@@ -231,7 +231,7 @@ function boardCompute(subs, tx, users, nowMs) {
     const nameOf = (id) => String((users.get(id) || {}).name || 'Penyetor').slice(0, 30);
     const rows = [...m.values()].filter((r) => r.stor > 0 && users.has(r.id))
       .sort((a, b) => b.stor - a.stor || b.acc - a.acc || b.credit - a.credit || nameOf(a.id).localeCompare(nameOf(b.id)))
-      .slice(0, 50).map((r) => ({ id: r.id, name: nameOf(r.id), stor: r.stor, acc: r.acc }));
+      .slice(0, 25).map((r) => { const th = String((users.get(r.id) || {}).thumb || ''); return { id: r.id, name: nameOf(r.id), stor: r.stor, acc: r.acc, ph: /^data:image\/jpeg;base64,/.test(th) && th.length <= 6000 ? th : '' }; });
     return { start: dayKey(st), end: dayKey(en - DAY), rows };
   };
   return { weeks: { cur: mk(0), prev: mk(-1) } };

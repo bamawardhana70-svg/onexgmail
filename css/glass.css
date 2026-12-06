@@ -1,0 +1,145 @@
+/* =====================================================================
+   ONEX — lapisan KACA modern ala iOS (dimuat setelah modern.css, hanya index.html).
+   Warna, tema, dan tata letak tetap; yang ditambah: permukaan kaca buram (blur + saturasi),
+   tepi terang tipis, bayangan lembut, serta mode Liquid Glass (navigasi kapsul melayang).
+   Menghapus berkas ini mengembalikan tampilan sebelumnya.
+   ===================================================================== */
+
+/* latar berwarna lembut supaya kaca punya sesuatu untuk diburamkan (palet biru yang sama) */
+html:not([data-skin]) body {
+  background-color: #e8f0ff !important;
+  background-image:
+    radial-gradient(60% 45% at 8% 0%, rgba(125,211,252,.55), transparent 70%),
+    radial-gradient(55% 45% at 100% 10%, rgba(99,102,241,.28), transparent 70%),
+    radial-gradient(60% 50% at 82% 100%, rgba(56,189,248,.34), transparent 70%),
+    radial-gradient(45% 40% at 0% 92%, rgba(37,99,235,.20), transparent 70%) !important;
+  background-attachment: fixed !important;
+}
+
+/* permukaan kaca */
+html:not([data-skin]) .panel,html:not([data-skin]) .stats,html:not([data-skin]) .table-wrap,html:not([data-skin]) .auth-box,html:not([data-skin]) .notice,html:not([data-skin]) .tabs,html:not([data-skin]) .wide-card,html:not([data-skin]) .metric,html:not([data-skin]) .tiles,html:not([data-skin]) .drawer,html:not([data-skin]) dialog.modal,html:not([data-skin]) .toast,html:not([data-skin]) .price-card,html:not([data-skin]) .rules-card,html:not([data-skin]) .gm-card,html:not([data-skin]) .lb-row,html:not([data-skin]) .menu-btn {
+  background: rgba(255,255,255,.56) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important; backdrop-filter: blur(22px) saturate(180%) !important;
+  border: 1px solid rgba(255,255,255,.72) !important;
+  box-shadow: 0 14px 34px -18px rgba(30,70,170,.40), 0 1px 2px rgba(30,70,170,.06), inset 0 1px 0 rgba(255,255,255,.92), inset 0 -1px 0 rgba(255,255,255,.28) !important;
+}
+html:not([data-skin]) .acc,html:not([data-skin]) .wa-row,html:not([data-skin]) .rw {
+  background: rgba(255,255,255,.46) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgba(255,255,255,.7) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85) !important;
+}
+html:not([data-skin]) .panel, html:not([data-skin]) .auth-box, html:not([data-skin]) .stats, html:not([data-skin]) .table-wrap { border-radius: 26px; }
+html:not([data-skin]) dialog.modal { border-radius: 28px; }
+html:not([data-skin]) dialog.modal::backdrop { background: rgba(20,40,90,.30); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html:not([data-skin]) .drawer-scrim { background: rgba(20,40,90,.28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+html:not([data-skin]) .lb-row.is-me { background: rgba(219,234,255,.7) !important; border-color: rgba(37,99,235,.55) !important; }
+
+/* header (logo + tombol menu) ikut kaca */
+html:not([data-skin]) .app-header {
+  background: linear-gradient(180deg, rgba(232,240,255,.94) 0%, rgba(232,240,255,.7) 65%, rgba(232,240,255,0)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+}
+@media (min-width: 1024px) { html:not([data-skin]) .app-header { background: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* kolom isian: kaca dengan cincin fokus lembut */
+html:not([data-skin]) input[type=text], html:not([data-skin]) input[type=email], html:not([data-skin]) input[type=password], html:not([data-skin]) input[type=number], html:not([data-skin]) input[type=search], html:not([data-skin]) input[type=tel], html:not([data-skin]) select, html:not([data-skin]) textarea {
+  background: rgba(255,255,255,.62) !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  box-shadow: inset 0 1px 3px rgba(30,70,170,.12), 0 1px 0 rgba(255,255,255,.7) !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-radius: 16px;
+}
+html:not([data-skin]) input:focus, html:not([data-skin]) select:focus, html:not([data-skin]) textarea:focus {
+  background: rgba(255,255,255,.85) !important;
+  border-color: rgba(37,99,235,.65) !important;
+  box-shadow: 0 0 0 4px rgba(37,99,235,.18), inset 0 1px 3px rgba(30,70,170,.08) !important;
+}
+
+/* tombol: kaca untuk biasa, gradasi berkilau untuk utama */
+html:not([data-skin]) .btn:not(.btn-primary):not(.btn-danger):not(.btn-ok):not(.btn-ghost) {
+  background: rgba(255,255,255,.6) !important; border: 1px solid rgba(255,255,255,.85) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: 0 6px 16px -8px rgba(30,70,170,.4), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+html:not([data-skin]) .btn-primary {
+  box-shadow: 0 12px 24px -10px rgba(37,87,230,.75), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(0,0,0,.08) !important;
+}
+html:not([data-skin]) .tabs { padding: 4px; }
+
+/* ---------- halaman masuk: simetris di tengah ---------- */
+.auth-points { list-style: none; }
+.auth-points li { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 12px 8px; border-radius: 18px; }
+html:not([data-skin]) .auth-points li { background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.9); }
+.auth-points strong { display: block; font-size: 14px; }
+@media (min-width: 800px) {
+  .auth { grid-template-columns: 1fr; justify-items: center; align-content: center; min-height: 100dvh; max-width: 600px; margin-inline: auto; padding: 40px 20px; gap: 22px; }
+  .auth-copy { display: grid; justify-items: center; text-align: center; width: 100%; }
+  .auth-copy .brand { justify-content: center; margin-bottom: 18px; }
+  .auth-copy h1 { font-size: 32px; margin-bottom: 10px; }
+  .auth-copy p { margin-inline: auto; max-width: 46ch; }
+  .auth-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: none; margin-top: 20px; }
+  .auth-points li { font-size: 13px; line-height: 1.45; }
+  .auth-tos { margin-top: 16px; }
+  .auth-box { width: 100%; max-width: 440px; margin-inline: auto; }
+}
+
+/* ---------- menu Tampilan (Profil): Liquid Glass ---------- */
+.ios-switch { position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: rgba(110,130,165,.38); transition: background .2s; -webkit-tap-highlight-color: transparent; }
+.ios-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.28); transition: transform .22s cubic-bezier(.3,.9,.3,1.15); }
+.ios-switch[aria-checked=true] { background: var(--primary); }
+.ios-switch[aria-checked=true]::after { transform: translateX(20px); }
+.ios-switch:focus-visible { outline: 3px solid rgba(37,99,235,.4); outline-offset: 2px; }
+.lg-preview { position: relative; height: 92px; border-radius: 22px; overflow: hidden; display: grid; place-items: end center; padding-bottom: 14px;
+  background: radial-gradient(70% 90% at 15% 10%, rgba(125,211,252,.9), transparent 70%), radial-gradient(70% 90% at 90% 20%, rgba(99,102,241,.6), transparent 70%), linear-gradient(160deg, #dbeafe, #bfdbfe); }
+.lg-cap { display: flex; gap: 6px; padding: 7px 10px; border-radius: 14px; background: rgba(255,255,255,.9); border: 1px solid #e4eaf4; transition: all .3s ease; }
+.lg-cap i { width: 26px; height: 18px; border-radius: 9px; background: rgba(36,87,230,.14); }
+.lg-cap i:nth-child(3) { background: var(--primary); }
+.lg-preview[data-on="1"] .lg-cap { border-radius: 999px; padding: 8px 14px; background: linear-gradient(135deg, rgba(255,255,255,.7), rgba(255,255,255,.32)); border-color: rgba(255,255,255,.85);
+  -webkit-backdrop-filter: blur(14px) saturate(180%); backdrop-filter: blur(14px) saturate(180%); box-shadow: 0 12px 24px -10px rgba(20,50,130,.55), inset 0 1px 0 #fff; transform: translateY(-4px); }
+.lg-preview[data-on="1"] .lg-cap i { border-radius: 999px; }
+
+/* ---------- LIQUID GLASS: navigasi bawah jadi kapsul kaca melayang (ponsel & tablet) ---------- */
+html[data-liquid="1"] .bottom-nav {
+  width: min(calc(100% - 36px), 400px);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 6px; gap: 2px; align-items: center; grid-template-columns: repeat(5, 1fr);
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, rgba(255,255,255,.62), rgba(255,255,255,.28)) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important; backdrop-filter: blur(26px) saturate(190%) !important;
+  border: 1px solid rgba(255,255,255,.78) !important;
+  box-shadow: 0 22px 46px -16px rgba(20,50,130,.5), 0 2px 8px rgba(20,50,130,.08), inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.3), inset 0 0 26px rgba(255,255,255,.3) !important;
+}
+html[data-liquid="1"] .bottom-nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,0) 46%); }
+html[data-liquid="1"] .nav-item, html[data-liquid="1"] .nav-fab { position: relative; padding: 6px 0 5px; gap: 2px; border-radius: 999px; font-size: 10.5px; }
+html[data-liquid="1"] .nav-ico { width: 44px; height: 28px; }
+html[data-liquid="1"] .nav-ico svg { width: 22px; height: 22px; }
+html[data-liquid="1"] .nav-item[aria-current=page], html[data-liquid="1"] .nav-fab[aria-current=page] {
+  background: rgba(255,255,255,.62); box-shadow: 0 8px 16px -10px rgba(30,70,170,.55), inset 0 1px 0 #fff; color: var(--primary); }
+html[data-liquid="1"] .nav-item[aria-current=page] .nav-ico { background: transparent !important; }
+html[data-liquid="1"] .fab-ico { width: 44px; height: 28px; margin-top: 0; border: 0; border-radius: 999px; background: var(--grad-hero);
+  box-shadow: 0 8px 16px -8px rgba(29,78,216,.8), inset 0 1px 0 rgba(255,255,255,.5); }
+html[data-liquid="1"] .fab-ico svg { width: 18px; height: 18px; }
+html[data-liquid="1"] .nav-fab { color: var(--muted); font-weight: 500; }
+html[data-liquid="1"] .nav-fab .fab-label { font-size: 10.5px; }
+html[data-liquid="1"] .app-page { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+/* desktop: menu samping jadi kaca melayang lebih tebal */
+@media (min-width: 1024px) {
+  html[data-liquid="1"] .drawer { border-radius: 32px; background: linear-gradient(160deg, rgba(255,255,255,.66), rgba(255,255,255,.34)) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(190%) !important; backdrop-filter: blur(28px) saturate(190%) !important; }
+  html[data-liquid="1"] .drawer-item { border-radius: 999px; }
+  html[data-liquid="1"] .drawer-item[aria-current=page] { background: rgba(255,255,255,.72) !important; color: var(--primary) !important; box-shadow: 0 8px 16px -10px rgba(30,70,170,.55), inset 0 1px 0 #fff; }
+}
+
+/* cadangan: tanpa dukungan blur atau pengguna meminta transparansi dikurangi */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not([data-skin]) .panel,html:not([data-skin]) .stats,html:not([data-skin]) .table-wrap,html:not([data-skin]) .auth-box,html:not([data-skin]) .notice,html:not([data-skin]) .tabs,html:not([data-skin]) .wide-card,html:not([data-skin]) .metric,html:not([data-skin]) .tiles,html:not([data-skin]) .drawer,html:not([data-skin]) dialog.modal,html:not([data-skin]) .toast,html:not([data-skin]) .price-card,html:not([data-skin]) .rules-card,html:not([data-skin]) .gm-card,html:not([data-skin]) .lb-row,html:not([data-skin]) .menu-btn,html:not([data-skin]) .bottom-nav { background: rgba(255,255,255,.94) !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:not([data-skin]) .panel,html:not([data-skin]) .stats,html:not([data-skin]) .table-wrap,html:not([data-skin]) .auth-box,html:not([data-skin]) .notice,html:not([data-skin]) .tabs,html:not([data-skin]) .wide-card,html:not([data-skin]) .metric,html:not([data-skin]) .tiles,html:not([data-skin]) .drawer,html:not([data-skin]) dialog.modal,html:not([data-skin]) .toast,html:not([data-skin]) .price-card,html:not([data-skin]) .rules-card,html:not([data-skin]) .gm-card,html:not([data-skin]) .lb-row,html:not([data-skin]) .menu-btn,html:not([data-skin]) .bottom-nav,html:not([data-skin]) .app-header { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-liquid="1"] .bottom-nav { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
+.lg-row { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 12px; margin-bottom: 14px; }
+.lg-row .app-row-text { flex: 1; min-width: 0; }
